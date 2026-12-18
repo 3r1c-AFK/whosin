@@ -46,6 +46,7 @@ header button{width:auto;padding:8px 12px;margin:0}
   <div id="regFields"><div class="row"><input id="rNombre" placeholder="Nombre"><input id="rApellido" placeholder="Apellido"></div></div>
   <input id="rUser" placeholder="Usuario" autocapitalize="none">
   <input id="rPass" type="password" placeholder="Contraseña (mínimo 6)">
+  <label class="tip" style="display:block;margin:2px 0 8px"><input type="checkbox" id="showPass" style="width:auto;margin:0 6px 0 0">Ver contraseña</label>
   <button id="authBtn">Crear cuenta</button>
   <button id="toggleAuth" class="link">Ya tengo cuenta</button>
   <div id="authMsg" class="tip"></div>
@@ -78,6 +79,13 @@ header button{width:auto;padding:8px 12px;margin:0}
   <div class="row"><b id="panelTitle" style="flex:1;align-self:center"></b><button id="panelClose" class="sec" style="width:auto">Cerrar</button></div>
   <div id="panelBody"></div>
   <div id="panelSend" class="row"><input id="panelInput" placeholder="Escribe un mensaje..."><button id="panelSendBtn" style="width:auto">Enviar</button></div>
+</div>
+
+<div id="repForm" class="hidden" style="position:absolute;z-index:1003;left:50%;top:60px;transform:translateX(-50%);width:min(380px,94vw);max-height:80vh;overflow:auto;background:#fff;padding:16px;border-radius:16px;box-shadow:0 6px 30px #0004">
+  <h3 style="margin-top:0">Denunciar plan</h3>
+  <div id="repOpts"></div>
+  <textarea id="repTxt" rows="2" placeholder="Detalles (opcional)"></textarea>
+  <div class="row"><button id="repSend">Enviar denuncia</button><button id="repCancel" class="sec">Cancelar</button></div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -128,6 +136,7 @@ $('authBtn').onclick=async()=>{
   }
 };
 $('outBtn').onclick=()=>signOut(auth);
+$('showPass').onchange=e=>{$('rPass').type=e.target.checked?'text':'password'};
 
 onAuthStateChanged(auth,async user=>{
   if(!user){me=null;$('app').classList.add('hidden');$('authView').classList.remove('hidden');return}
@@ -206,8 +215,17 @@ window.follow=async o=>{const ref=doc(db,'users',me), s=(meData.siguiendo||[]).i
 window.rate=async id=>{const p=planOf(id); if(!p)return;
   const s=parseInt(prompt('Puntúa al organizador del 1 al 5')); if(!(s>=1&&s<=5))return;
   await setDoc(doc(db,'ratings',id+'_'+me),{org:p.org,by:me,plan:id,s}); map.closePopup()};
-window.report=async id=>{const why=prompt('¿Por qué denuncias este plan?'); if(!why)return;
-  await addDoc(collection(db,'reports'),{plan:id,by:me,why,ts:Date.now()}); alert('Denuncia enviada.')};
+const MOTIVOS=['Riesgo para la salud o la seguridad','Actividad ilegal','Acoso o comportamiento ofensivo','Estafa o fraude','Contenido inapropiado','Plan falso o spam','Otro'];
+let repId=null;
+window.report=id=>{repId=id; map.closePopup(); $('repTxt').value='';
+  $('repOpts').innerHTML=MOTIVOS.map(m=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(m)}" style="width:auto;margin:0 8px 0 0">${esc(m)}</label>`).join('');
+  $('repForm').classList.remove('hidden')};
+$('repCancel').onclick=()=>$('repForm').classList.add('hidden');
+$('repSend').onclick=async()=>{
+  const motivos=[...document.querySelectorAll('#repOpts input:checked')].map(x=>x.value), detalle=$('repTxt').value.trim();
+  if(!motivos.length&&!detalle){alert('Marca al menos un motivo o escribe un detalle.');return}
+  await addDoc(collection(db,'reports'),{plan:repId,by:me,motivos,detalle,ts:Date.now()});
+  $('repForm').classList.add('hidden'); alert('Denuncia enviada. Gracias.')};
 
 window.editPlan=id=>{const p=planOf(id); if(!p)return; map.closePopup();
 editingId=id; pickMode=true; pickLatLng=L.latLng(p.lat,p.lng);
