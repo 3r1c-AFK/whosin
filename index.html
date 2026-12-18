@@ -232,9 +232,9 @@ function render(){
     markers[p.id]=L.marker([p.lat,p.lng],{icon:pinIcon(p.color)}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
       <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados'}${p.precio?' · '+esc(p.precio):''}${p.modo==='abierto'?'':' · con aprobación'}</p>
       ${p.desc?`<p>${esc(p.desc)}</p>`:''}
-      <p class="tip">${esc(p.orgName)} ${stars(p.org)}</p>
+      <p class="tip"><a href="#" onclick="viewProfile('${p.org}');return false" style="color:var(--ac);font-weight:600">${esc(p.orgName)}</a> ${stars(p.org)}</p>
       <div class="main">${main}<button class="sec" onclick="share('${p.id}')">Compartir</button></div>
-      <details class="more"><summary>Más</summary>${more}<p><a href="${gm}" target="_blank">Cómo llegar</a></p></details></div>`);
+      <details class="more"><summary>Más</summary>${more}<p><a href="${gm}" target="_blank">Cómo llegar</a></p></details></div>`,{maxHeight:300,autoPanPaddingTopLeft:[10,80],autoPanPaddingBottomRight:[10,80]});
   });
 }
 $('search').oninput=render;
@@ -248,8 +248,7 @@ function drawMy(){
 const INTS=['coches','comida','playa','senderismo','deporte','música','fiesta','juegos','cultura','mascotas'];
 function drawPerfil(){
   if(!meData)return; drawTheme();
-  if(document.activeElement!==$('eNombre')&&document.activeElement!==$('eApellido')){$('eNombre').value=meData.nombre||'';$('eApellido').value=meData.apellido||''}
-  if(document.activeElement!==$('eBio'))$('eBio').value=meData.bio||''; if(document.activeElement!==$('eLink'))$('eLink').value=meData.enlace||'';
+  if(!window.perfilDirty){$('eNombre').value=meData.nombre||'';$('eApellido').value=meData.apellido||'';$('eBio').value=meData.bio||'';$('eLink').value=meData.enlace||''}
   $('eUser').textContent='Usuario: @'+(meData.usuario||'');
   const mi=meData.intereses||[];
   $('intChips').innerHTML=INTS.map(t=>`<button class="chip ${mi.includes(t)?'on':''}" onclick="toggleInt('${t}')">${t}</button>`).join('');
@@ -257,8 +256,9 @@ function drawPerfil(){
   $('sugList').innerHTML=!mi.length?'<p class="tip">Marca tus intereses y aquí te sugerimos planes.</p>':sug.length?sug.map(p=>itemH(p,'')).join(''):'<p class="tip">De momento no hay planes que coincidan.</p>';
 }
 const cleanLink=v=>{v=(v||'').trim(); if(!v)return ''; if(!/^https?:\/\//i.test(v))v='https://'+v; try{const u=new URL(v); return u.protocol.startsWith('http')?u.href.slice(0,300):''}catch(e){return ''}};
+['eNombre','eApellido','eBio','eLink'].forEach(i=>$(i).addEventListener('input',()=>{window.perfilDirty=true}));
 $('saveDatos').onclick=async()=>{const n=$('eNombre').value.trim(),a=$('eApellido').value.trim(); if(!n||!a){alert('Falta nombre o apellido.');return}
-  try{await updateDoc(doc(db,'users',me),{nombre:n,apellido:a,bio:$('eBio').value.trim().slice(0,200),enlace:cleanLink($('eLink').value)}); meData.enlace=cleanLink($('eLink').value); meData.nombre=n; meData.apellido=a; meData.bio=$('eBio').value.trim().slice(0,200); alert('Guardado.')}catch(e){alert('No se pudo guardar.')}};
+  try{await updateDoc(doc(db,'users',me),{nombre:n,apellido:a,bio:$('eBio').value.trim().slice(0,200),enlace:cleanLink($('eLink').value)}); meData.enlace=cleanLink($('eLink').value); meData.nombre=n; meData.apellido=a; meData.bio=$('eBio').value.trim().slice(0,200); window.perfilDirty=false; alert('Guardado.')}catch(e){alert('No se pudo guardar.')}};
 const THEMES=[['auto','Automático'],['light','Claro'],['dark','Oscuro']];
 const getTheme=()=>{try{return localStorage.getItem('wi_theme')||'auto'}catch(e){return 'auto'}};
 function applyTheme(){const t=getTheme(); const dk=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.dark=dk?'1':'0'; const m=document.querySelector('meta[name=theme-color]'); if(m)m.content=dk?'#11111a':'#5b5bf0'}
