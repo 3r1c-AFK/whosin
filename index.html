@@ -66,7 +66,7 @@ header button{width:auto;padding:8px 12px;margin:0}
   <h3 style="margin-top:0">Nuevo plan</h3>
   <input id="pTitulo" placeholder="Título (ej. Merienda en el mirador)">
   <textarea id="pDesc" rows="2" placeholder="Descripción (opcional)"></textarea>
-  <div class="row"><input id="pFecha" type="datetime-local"><input id="pPlazas" type="number" min="1" placeholder="Plazas"></div>
+  <div class="row"><input id="pFecha" type="datetime-local"><input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)"></div>
   <input id="pPrecio" placeholder="Precio aproximado (opcional, ej. 10€)">
   <input id="pTags" placeholder="Etiquetas separadas por coma: coches, comida">
   <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
@@ -168,7 +168,7 @@ function render(){
     if(q&&!hay.includes(q))return;
     const t=new Date(p.fecha).getTime(), past=t<now;
     if(t<now-43200000)return;
-    const yo=ap.includes(me), pend=pe.includes(me), mio=p.org===me, lleno=ap.length>=p.plazas;
+    const yo=ap.includes(me), pend=pe.includes(me), mio=p.org===me, lleno=p.plazas>0&&ap.length>=p.plazas;
     if(past&&!yo&&!mio)return;
     const f=new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     let btn='';
@@ -180,7 +180,7 @@ function render(){
     const sigue=(meData.siguiendo||[]).includes(p.org);
     const gm=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
     L.marker([p.lat,p.lng]).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
-      <p>${f}</p><p>${ap.length}/${p.plazas} plazas${p.precio?' · '+esc(p.precio):''}</p>
+      <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados · sin límite'}${p.precio?' · '+esc(p.precio):''}</p>
       ${p.desc?`<p>${esc(p.desc)}</p>`:''}<p class="tip">${tags.map(esc).join(' · ')}</p>
       <p class="tip">Organiza: ${esc(p.orgName)} ${stars(p.org)} · ${p.modo==='abierto'?'Abierto':'Con aprobación'}</p>
       ${btn}${mio?'':`<button class="sec" onclick="ask('${p.id}')">Preguntar al organizador</button><button class="sec" onclick="follow('${p.org}')">${sigue?'Siguiendo ✔':'Seguir organizador'}</button>`}${past&&yo?`<button onclick="rate('${p.id}')">Valorar organizador</button>`:''}
@@ -215,8 +215,8 @@ $('cancelBtn').onclick=closeForm;
 function closeForm(){pickMode=false;$('form').classList.add('hidden');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}}
 $('saveBtn').onclick=async()=>{
   const t=$('pTitulo').value.trim(), f=$('pFecha').value, n=parseInt($('pPlazas').value);
-  if(!t||!f||!n||!pickLatLng){alert('Falta título, fecha, plazas o sitio en el mapa.');return}
-  await addDoc(collection(db,'plans'),{titulo:t,desc:$('pDesc').value.trim(),fecha:f,plazas:n,
+  if(!t||!f||!pickLatLng){alert('Falta título, fecha o sitio en el mapa.');return}
+  await addDoc(collection(db,'plans'),{titulo:t,desc:$('pDesc').value.trim(),fecha:f,plazas:n>0?n:0,
     precio:$('pPrecio').value.trim(),tags:$('pTags').value.split(',').map(s=>s.trim()).filter(Boolean),
     modo:$('pModo').value,lat:pickLatLng.lat,lng:pickLatLng.lng,org:me,orgName:myName(),
     apuntados:[],pendientes:[],nombres:{},bloqueados:meData.bloqueados||[],ts:Date.now()});
@@ -271,7 +271,7 @@ window.manage=async id=>{const p0=planOf(id); if(!p0)return;
     return `<b>Solicitudes</b>${pe}<b>Apuntados</b>${ap}<b>Mensajes recibidos</b>${th}`}})};
 window.decide=async(id,u,ok)=>{const p=planOf(id); if(!p)return;
   const up={pendientes:arrayRemove(u)};
-  if(ok&&(p.apuntados||[]).length<p.plazas)up.apuntados=arrayUnion(u);
+  if(ok&&(!(p.plazas>0)||(p.apuntados||[]).length<p.plazas))up.apuntados=arrayUnion(u);
   await updateDoc(doc(db,'plans',id),up)};
 window.block=async u=>{
   await updateDoc(doc(db,'users',me),{bloqueados:arrayUnion(u)});
