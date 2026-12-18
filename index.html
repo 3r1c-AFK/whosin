@@ -63,7 +63,7 @@ header button{width:auto;padding:8px 12px;margin:0}
 </div>
 
 <div id="form" class="hidden">
-  <h3 style="margin-top:0">Nuevo plan</h3>
+  <h3 id="formTitle" style="margin-top:0">Nuevo plan</h3>
   <input id="pTitulo" placeholder="Título (ej. Merienda en el mirador)">
   <textarea id="pDesc" rows="2" placeholder="Descripción (opcional)"></textarea>
   <div class="row"><input id="pFecha" type="datetime-local"><input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)"></div>
@@ -84,7 +84,7 @@ header button{width:auto;padding:8px 12px;margin:0}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,onSnapshot,query,where,arrayUnion,arrayRemove} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,query,where,arrayUnion,arrayRemove} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const app=initializeApp({
   apiKey:"AIzaSyAZa3OrQCPtkWntRHmdrYPT4sA_FSzpUW8",
@@ -99,7 +99,7 @@ const auth=getAuth(app), db=getFirestore(app);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let me=null, meData=null, plans=[], ratings=[], registering=true;
-let map, layer, pickMode=false, pickLatLng=null, pickMarker=null, ctx=null, unsubCtx=null, started=false;
+let map, layer, pickMode=false, pickLatLng=null, pickMarker=null, ctx=null, unsubCtx=null, started=false, editingId=null;
 let rem=JSON.parse(localStorage.getItem('wi_rem')||'[]');
 
 /* ---------- Registro y login ---------- */
@@ -172,7 +172,7 @@ function render(){
     if(past&&!yo&&!mio)return;
     const f=new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     let btn='';
-    if(mio)btn=`<button onclick="manage('${p.id}')">Gestionar (${pe.length} pendientes)</button><button class="sec" onclick="chat('${p.id}')">Chat del plan</button>`;
+    if(mio)btn=`<button onclick="manage('${p.id}')">Gestionar (${pe.length} pendientes)</button><button class="sec" onclick="chat('${p.id}')">Chat del plan</button><button class="sec" onclick="editPlan('${p.id}')">Editar</button><button class="sec" onclick="delPlan('${p.id}')">Eliminar</button>`;
     else if(yo)btn=`<button onclick="leave('${p.id}')">Apuntado ✔ (salir)</button><button class="sec" onclick="chat('${p.id}')">Chat del plan</button>`;
     else if(pend)btn='<i>Pendiente de aprobación</i>';
     else if(lleno)btn='<i>Completo</i>';
@@ -209,17 +209,23 @@ window.rate=async id=>{const p=planOf(id); if(!p)return;
 window.report=async id=>{const why=prompt('¿Por qué denuncias este plan?'); if(!why)return;
   await addDoc(collection(db,'reports'),{plan:id,by:me,why,ts:Date.now()}); alert('Denuncia enviada.')};
 
+window.editPlan=id=>{const p=planOf(id); if(!p)return; map.closePopup();
+editingId=id; pickMode=true; pickLatLng=L.latLng(p.lat,p.lng);
+if(pickMarker)map.removeLayer(pickMarker); pickMarker=L.marker(pickLatLng).addTo(map);
+$('pTitulo').value=p.titulo||''; $('pDesc').value=p.desc||''; $('pFecha').value=p.fecha||''; $('pPlazas').value=p.plazas>0?p.plazas:''; $('pPrecio').value=p.precio||''; $('pTags').value=(p.tags||[]).join(', '); $('pModo').value=p.modo||'abierto';
+$('pLugar').textContent='Sitio actual conservado. Toca el mapa para cambiarlo.'; $('formTitle').textContent='Editar plan'; $('form').classList.remove('hidden')};
+window.delPlan=async id=>{if(!confirm('¿Eliminar este plan? No se puede deshacer.'))return; await deleteDoc(doc(db,'plans',id)); map.closePopup()};
 /* ---------- Crear plan ---------- */
-$('newBtn').onclick=()=>{pickMode=true;pickLatLng=null;$('pLugar').textContent='Toca el mapa para elegir el sitio.';$('form').classList.remove('hidden')};
+$('newBtn').onclick=()=>{editingId=null;$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Toca el mapa para elegir el sitio.';$('form').classList.remove('hidden')};
 $('cancelBtn').onclick=closeForm;
-function closeForm(){pickMode=false;$('form').classList.add('hidden');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}}
+function closeForm(){editingId=null;pickMode=false;$('form').classList.add('hidden');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}}
 $('saveBtn').onclick=async()=>{
   const t=$('pTitulo').value.trim(), f=$('pFecha').value, n=parseInt($('pPlazas').value);
   if(!t||!f||!pickLatLng){alert('Falta título, fecha o sitio en el mapa.');return}
-  await addDoc(collection(db,'plans'),{titulo:t,desc:$('pDesc').value.trim(),fecha:f,plazas:n>0?n:0,
+  const base={titulo:t,desc:$('pDesc').value.trim(),fecha:f,plazas:n>0?n:0,
     precio:$('pPrecio').value.trim(),tags:$('pTags').value.split(',').map(s=>s.trim()).filter(Boolean),
-    modo:$('pModo').value,lat:pickLatLng.lat,lng:pickLatLng.lng,org:me,orgName:myName(),
-    apuntados:[],pendientes:[],nombres:{},bloqueados:meData.bloqueados||[],ts:Date.now()});
+    modo:$('pModo').value,lat:pickLatLng.lat,lng:pickLatLng.lng};
+  if(editingId)await updateDoc(doc(db,'plans',editingId),base); else await addDoc(collection(db,'plans'),{...base,org:me,orgName:myName(),apuntados:[],pendientes:[],nombres:{},bloqueados:meData.bloqueados||[],ts:Date.now()});
   ['pTitulo','pDesc','pFecha','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');
   closeForm();
 };
