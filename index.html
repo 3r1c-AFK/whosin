@@ -108,12 +108,14 @@ details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:
 </div>
 
 <div id="pageMy" class="page hidden"><h2>Mis planes</h2><div id="myList"></div></div>
-<div id="pagePerfil" class="page hidden"><h2>Mi perfil</h2><div class="row"><input id="eNombre" placeholder="Nombre"><input id="eApellido" placeholder="Apellido"></div><div id="eUser" class="tip"></div><textarea id="eBio" rows="3" maxlength="200" placeholder="Sobre mí: edad, qué te gusta… (lo verán los organizadores y quienes se apunten a tus planes)"></textarea><button id="saveDatos">Guardar cambios</button>
+<div id="pagePerfil" class="page hidden"><h2>Mi perfil</h2><div class="row"><input id="eNombre" placeholder="Nombre"><input id="eApellido" placeholder="Apellido"></div><div id="eUser" class="tip"></div><textarea id="eBio" rows="3" maxlength="200" placeholder="Sobre mí: edad, qué te gusta… (lo verán los organizadores y quienes se apunten a tus planes)"></textarea><input id="eLink" placeholder="Enlace a tu red social (opcional)" autocapitalize="none"><button id="saveDatos">Guardar cambios</button>
   <h3>Apariencia</h3><div id="themeChips"></div>
   <h3>Mis intereses</h3><div id="intChips"></div>
   <h3>Planes para ti</h3><div id="sugList"></div>
   <button id="outBtn" class="sec" style="margin-top:16px">Cerrar sesión</button></div>
 <div id="tabbar" class="hidden"><button data-tab="my"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Mis planes</button><button data-tab="map" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Mapa</button><button data-tab="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Perfil</button></div>
+
+<div id="profView" class="hidden" style="position:absolute;z-index:1005;left:50%;top:90px;transform:translateX(-50%);width:min(380px,92vw);background:var(--card);padding:20px;border-radius:22px;box-shadow:var(--sh)"><div id="profBody"></div><button id="profClose" class="sec">Cerrar</button></div>
 
 <div id="repForm" class="hidden" style="position:absolute;z-index:1003;left:50%;top:60px;transform:translateX(-50%);width:min(380px,94vw);max-height:80vh;overflow:auto;background:var(--card);padding:16px;border-radius:16px;box-shadow:0 6px 30px #0004">
   <h3 style="margin-top:0">Denunciar plan</h3>
@@ -247,15 +249,16 @@ const INTS=['coches','comida','playa','senderismo','deporte','música','fiesta',
 function drawPerfil(){
   if(!meData)return; drawTheme();
   if(document.activeElement!==$('eNombre')&&document.activeElement!==$('eApellido')){$('eNombre').value=meData.nombre||'';$('eApellido').value=meData.apellido||''}
-  if(document.activeElement!==$('eBio'))$('eBio').value=meData.bio||'';
+  if(document.activeElement!==$('eBio'))$('eBio').value=meData.bio||''; if(document.activeElement!==$('eLink'))$('eLink').value=meData.enlace||'';
   $('eUser').textContent='Usuario: @'+(meData.usuario||'');
   const mi=meData.intereses||[];
   $('intChips').innerHTML=INTS.map(t=>`<button class="chip ${mi.includes(t)?'on':''}" onclick="toggleInt('${t}')">${t}</button>`).join('');
   const sug=plans.filter(p=>p.org!==me&&!(p.apuntados||[]).includes(me)&&(p.tags||[]).some(t=>mi.includes(String(t).toLowerCase()))).sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
   $('sugList').innerHTML=!mi.length?'<p class="tip">Marca tus intereses y aquí te sugerimos planes.</p>':sug.length?sug.map(p=>itemH(p,'')).join(''):'<p class="tip">De momento no hay planes que coincidan.</p>';
 }
+const cleanLink=v=>{v=(v||'').trim(); if(!v)return ''; if(!/^https?:\/\//i.test(v))v='https://'+v; try{const u=new URL(v); return u.protocol.startsWith('http')?u.href.slice(0,300):''}catch(e){return ''}};
 $('saveDatos').onclick=async()=>{const n=$('eNombre').value.trim(),a=$('eApellido').value.trim(); if(!n||!a){alert('Falta nombre o apellido.');return}
-  try{await updateDoc(doc(db,'users',me),{nombre:n,apellido:a,bio:$('eBio').value.trim().slice(0,200)}); meData.nombre=n; meData.apellido=a; meData.bio=$('eBio').value.trim().slice(0,200); alert('Guardado.')}catch(e){alert('No se pudo guardar.')}};
+  try{await updateDoc(doc(db,'users',me),{nombre:n,apellido:a,bio:$('eBio').value.trim().slice(0,200),enlace:cleanLink($('eLink').value)}); meData.enlace=cleanLink($('eLink').value); meData.nombre=n; meData.apellido=a; meData.bio=$('eBio').value.trim().slice(0,200); alert('Guardado.')}catch(e){alert('No se pudo guardar.')}};
 const THEMES=[['auto','Automático'],['light','Claro'],['dark','Oscuro']];
 const getTheme=()=>{try{return localStorage.getItem('wi_theme')||'auto'}catch(e){return 'auto'}};
 function applyTheme(){const t=getTheme(); const dk=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.dark=dk?'1':'0'; const m=document.querySelector('meta[name=theme-color]'); if(m)m.content=dk?'#11111a':'#5b5bf0'}
@@ -388,7 +391,11 @@ window.manage=async id=>{const p0=planOf(id); if(!p0)return;
     const th=Object.keys(askers).map(u=>`<div class="item">${esc(askers[u])} <button class="sec" onclick="openThread('${id}','${u}')">Ver mensajes</button><button class="sec" onclick="block('${u}')">${(meData.bloqueados||[]).includes(u)?'Bloqueado':'Bloquear'}</button></div>`).join('')||'<p class="tip">Nadie te ha escrito.</p>';
     const ap=(p.apuntados||[]).map(u=>`<div class="item">${esc(nm[u]||'Usuario')} <button class="sec" onclick="viewProfile('${u}')">Ver perfil</button><button class="sec" onclick="block('${u}')">Bloquear</button></div>`).join('')||'<p class="tip">Nadie apuntado todavía.</p>';
     return `<b>Solicitudes</b>${pe}<b>Apuntados</b>${ap}<b>Mensajes recibidos</b>${th}`}})};
-window.viewProfile=async u=>{try{const d=await getDoc(doc(db,'users',u)); const x=d.data()||{}; alert((x.nombre||'Usuario')+' '+((x.apellido||'').charAt(0)?(x.apellido||'').charAt(0)+'.':'')+'\n\n'+(x.bio||'Sin descripción.')+((x.intereses||[]).length?'\n\nIntereses: '+x.intereses.join(', '):''))}catch(e){alert('No se pudo cargar el perfil.')}};
+window.viewProfile=async u=>{try{const d=await getDoc(doc(db,'users',u)); const x=d.data()||{};
+  const link=cleanLink(x.enlace);
+  $('profBody').innerHTML=`<h3 style="margin:0 0 4px">${esc(x.nombre||'Usuario')} ${esc((x.apellido||'').charAt(0))}.</h3><p>${esc(x.bio||'Sin descripción.')}</p>${(x.intereses||[]).length?`<p class="tip">Intereses: ${x.intereses.map(esc).join(', ')}</p>`:''}${link?`<p><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver su red social</a></p>`:''}`;
+  $('profView').classList.remove('hidden')}catch(e){alert('No se pudo cargar el perfil.')}};
+$('profClose').onclick=()=>$('profView').classList.add('hidden');
 window.decide=async(id,u,ok)=>{const p=planOf(id); if(!p)return;
   const up={pendientes:arrayRemove(u)};
   if(ok&&(!(p.plazas>0)||(p.apuntados||[]).length<p.plazas))up.apuntados=arrayUnion(u);
