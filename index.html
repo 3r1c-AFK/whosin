@@ -159,7 +159,7 @@ function start(){
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
     layer=L.layerGroup().addTo(map);
     map.on('click',e=>{ if(!pickMode)return; pickLatLng=e.latlng;
-      if(pickMarker)pickMarker.setLatLng(e.latlng); else pickMarker=L.marker(e.latlng).addTo(map);
+      if(pickMarker)pickMarker.setLatLng(e.latlng); else pickMarker=L.marker(e.latlng,{icon:pinIcon($('pColor').value)}).addTo(map);
       $('pLugar').textContent='Sitio elegido ✔'; $('pickBanner').classList.add('hidden'); $('form').classList.remove('hidden'); });
     onSnapshot(collection(db,'plans'),s=>{plans=s.docs.map(d=>({id:d.id,...d.data()}));render();setTimeout(reviewPlans,1500);if(ctx&&ctx.html)drawPanel()});
     onSnapshot(collection(db,'ratings'),s=>{ratings=s.docs.map(d=>d.data());render()});
@@ -189,7 +189,7 @@ function render(){
     else btn=`<button onclick="join('${p.id}')">${p.modo==='abierto'?'Apuntarme':'Pedir plaza'}</button>`;
     const sigue=(meData.siguiendo||[]).includes(p.org);
     const gm=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
-    L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:`<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:'#ff6b35'};border:2px solid #444;box-shadow:0 1px 5px #0006"></div>`,iconSize:[22,22],iconAnchor:[11,22],popupAnchor:[0,-22]})}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
+    L.marker([p.lat,p.lng],{icon:pinIcon(p.color)}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
       <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados · sin límite'}${p.precio?' · '+esc(p.precio):''}</p>
       ${p.desc?`<p>${esc(p.desc)}</p>`:''}<p class="tip">${tags.map(esc).join(' · ')}</p>
       <p class="tip">Organiza: ${esc(p.orgName)} ${stars(p.org)} · ${p.modo==='abierto'?'Abierto':'Con aprobación'}</p>
@@ -230,14 +230,16 @@ $('repSend').onclick=async()=>{
 
 window.editPlan=id=>{const p=planOf(id); if(!p)return; map.closePopup();
 editingId=id; pickMode=true; pickLatLng=L.latLng(p.lat,p.lng);
-if(pickMarker)map.removeLayer(pickMarker); pickMarker=L.marker(pickLatLng).addTo(map);
-$('pTitulo').value=p.titulo||''; $('pDesc').value=p.desc||''; $('pFecha').value=p.fecha||''; $('pFin').value=p.fin||''; $('pColor').value=p.color||'#ff6b35'; $('pPlazas').value=p.plazas>0?p.plazas:''; $('pPrecio').value=p.precio||''; $('pTags').value=(p.tags||[]).join(', '); $('pModo').value=p.modo||'abierto';
+if(pickMarker)map.removeLayer(pickMarker); pickMarker=L.marker(pickLatLng,{icon:pinIcon($('pColor').value)}).addTo(map);
+$('pTitulo').value=p.titulo||''; $('pDesc').value=p.desc||''; $('pFecha').value=p.fecha||''; $('pFin').value=p.fin||''; $('pColor').value=p.color||'#ff6b35';$('pColor').onchange&&$('pColor').onchange(); $('pPlazas').value=p.plazas>0?p.plazas:''; $('pPrecio').value=p.precio||''; $('pTags').value=(p.tags||[]).join(', '); $('pModo').value=p.modo||'abierto';
 $('pLugar').textContent='Sitio actual conservado. Toca el mapa para cambiarlo.'; $('formTitle').textContent='Editar plan'; $('form').classList.remove('hidden')};
 window.delPlan=async id=>{if(!confirm('¿Eliminar este plan? No se puede deshacer.'))return; await deleteDoc(doc(db,'plans',id)); map.closePopup()};
 /* ---------- Crear plan ---------- */
 $('newBtn').onclick=()=>{editingId=null;$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');$('pColor').value='#ff6b35';if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Sitio sin elegir.';$('form').classList.remove('hidden')};
 $('pickBtn').onclick=()=>{pickMode=true;$('form').classList.add('hidden');$('pickBanner').classList.remove('hidden')};
 $('cancelBtn').onclick=closeForm;
+const pinIcon=c=>L.divIcon({className:'',html:`<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${/^#[0-9a-f]{6}$/i.test(c||'')?c:'#ff6b35'};border:2px solid #444;box-shadow:0 1px 5px #0006"></div>`,iconSize:[22,22],iconAnchor:[11,22],popupAnchor:[0,-22]});
+$('pColor').onchange=()=>{if(pickMarker)pickMarker.setIcon(pinIcon($('pColor').value))};
 let reviewing=false;
 async function reviewPlans(){
   if(reviewing||!me)return; reviewing=true;
