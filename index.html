@@ -177,9 +177,7 @@ function render(){
     const hay=((p.titulo||'')+' '+(p.desc||'')+' '+tags.join(' ')).toLowerCase();
     if(q&&!hay.includes(q))return;
     const t=new Date(p.fecha).getTime(), past=t<now;
-    if(t<now-43200000)return;
     const yo=ap.includes(me), pend=pe.includes(me), mio=p.org===me, lleno=p.plazas>0&&ap.length>=p.plazas;
-    if(past&&!yo&&!mio)return;
     const f=new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     let btn='';
     if(mio)btn=`<button onclick="manage('${p.id}')">Gestionar (${pe.length} pendientes)</button><button class="sec" onclick="chat('${p.id}')">Chat del plan</button><button class="sec" onclick="editPlan('${p.id}')">Editar</button><button class="sec" onclick="delPlan('${p.id}')">Eliminar</button>`;
