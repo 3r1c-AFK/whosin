@@ -20,9 +20,16 @@ button.sec{background:#e8e8ec;color:#1c1c1e}
 .link{background:none;color:#ff6b35;border:0;padding:6px}
 #app{position:fixed;inset:0}
 #topbar{position:absolute;z-index:1000;top:10px;left:10px;width:min(340px,calc(100vw - 20px));display:flex;gap:8px;align-items:center;padding:6px 8px;background:#fff;border-radius:24px;box-shadow:0 2px 12px #0003}
-#menu{position:absolute;z-index:1000;top:62px;left:10px;width:170px;background:#fff;border-radius:14px;box-shadow:0 4px 20px #0003;padding:6px}
-#newBtn{position:absolute;z-index:1000;right:18px;bottom:28px;width:64px;height:64px;border-radius:50%;font-size:34px;line-height:1;padding:0;box-shadow:0 4px 14px #0004}
+#newBtn{position:absolute;z-index:1000;right:18px;bottom:80px;width:64px;height:64px;border-radius:50%;font-size:34px;line-height:1;padding:0;box-shadow:0 4px 14px #0004}
 details.more{margin-top:6px}
+.page{position:absolute;z-index:1003;left:0;right:0;top:0;bottom:60px;background:#f4f5f7;overflow:auto;padding:16px}
+.page h2{margin:4px 0 12px}
+#tabbar{position:fixed;z-index:1004;left:0;right:0;bottom:0;height:60px;display:flex;background:#fff;box-shadow:0 -2px 10px #0002}
+#tabbar button{flex:1;margin:0;border-radius:0;background:#fff;color:#888;font-size:12px;font-weight:500;padding:6px}
+#tabbar button.on{color:#ff6b35;font-weight:700}
+.chip{display:inline-block;width:auto;margin:3px;padding:7px 12px;border-radius:18px;background:#e8e8ec;color:#1c1c1e;font-weight:500}
+.chip.on{background:#ff6b35;color:#fff}
+.leaflet-bottom{bottom:64px}
 details.more summary{cursor:pointer;color:#666;font-size:13px}
 .card .main{margin-top:8px}
 #topbar input{margin:0;flex:1;border:0;background:transparent}
@@ -57,8 +64,7 @@ details.more summary{cursor:pointer;color:#666;font-size:13px}
 </div>
 
 <div id="app" class="hidden">
-  <div id="topbar"><input id="search" placeholder="Buscar planes"><button id="menuBtn" class="sec">⋯</button></div>
-  <div id="menu" class="hidden"><button id="myBtn" class="sec">Mis planes</button><button id="gpsBtn" class="sec">📍 Mi ubicación</button><button id="outBtn" class="sec">Salir</button></div>
+  <div id="topbar"><input id="search" placeholder="Buscar planes"><button id="gpsBtn" class="sec">📍</button></div>
   <div id="map"></div>
   <button id="newBtn">+</button>
 </div>
@@ -87,10 +93,12 @@ details.more summary{cursor:pointer;color:#666;font-size:13px}
   <div id="panelSend" class="row"><input id="panelInput" placeholder="Escribe un mensaje..."><button id="panelSendBtn" style="width:auto">Enviar</button></div>
 </div>
 
-<div id="myView" class="hidden" style="position:absolute;z-index:1003;left:50%;top:70px;transform:translateX(-50%);width:min(380px,94vw);max-height:80vh;overflow:auto;background:#fff;padding:16px;border-radius:16px;box-shadow:0 6px 30px #0004">
-  <div class="row"><b style="flex:1;align-self:center">Mis planes</b><button id="myClose" class="sec" style="width:auto">Cerrar</button></div>
-  <div id="myList"></div>
-</div>
+<div id="pageMy" class="page hidden"><h2>Mis planes</h2><div id="myList"></div></div>
+<div id="pagePerfil" class="page hidden"><h2>Mi perfil</h2><div id="perfilDatos" class="tip"></div>
+  <h3>Mis intereses</h3><div id="intChips"></div>
+  <h3>Planes para ti</h3><div id="sugList"></div>
+  <button id="outBtn" class="sec" style="margin-top:16px">Cerrar sesión</button></div>
+<div id="tabbar" class="hidden"><button data-tab="my">📋<br>Mis planes</button><button data-tab="map" class="on">🗺️<br>Mapa</button><button data-tab="perfil">👤<br>Perfil</button></div>
 
 <div id="repForm" class="hidden" style="position:absolute;z-index:1003;left:50%;top:60px;transform:translateX(-50%);width:min(380px,94vw);max-height:80vh;overflow:auto;background:#fff;padding:16px;border-radius:16px;box-shadow:0 6px 30px #0004">
   <h3 style="margin-top:0">Denunciar plan</h3>
@@ -150,7 +158,7 @@ $('outBtn').onclick=()=>signOut(auth);
 $('showPass').onchange=e=>{$('rPass').type=e.target.checked?'text':'password'};
 
 onAuthStateChanged(auth,async user=>{
-  if(!user){me=null;$('app').classList.add('hidden');$('authView').classList.remove('hidden');return}
+  if(!user){me=null;$('tabbar').classList.add('hidden');$('pageMy').classList.add('hidden');$('pagePerfil').classList.add('hidden');$('app').classList.add('hidden');$('authView').classList.remove('hidden');return}
   me=user.uid;
   let snap=await getDoc(doc(db,'users',me));
   for(let i=0;i<5&&!snap.exists();i++){await new Promise(r=>setTimeout(r,500));snap=await getDoc(doc(db,'users',me))}
@@ -160,7 +168,7 @@ onAuthStateChanged(auth,async user=>{
 
 /* ---------- Mapa y planes ---------- */
 function start(){
-  $('authView').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('authView').classList.add('hidden'); $('app').classList.remove('hidden'); $('tabbar').classList.remove('hidden'); showTab('map');
   if(!started){
     started=true;
     map=L.map('map',{zoomControl:false}).setView([28.68,-17.85],10);
@@ -182,6 +190,7 @@ function stars(o){const r=ratings.filter(x=>x.org===o); if(!r.length)return '(si
 const markers={};
 function render(){
   if(!layer||!me)return;
+  if(!$('pageMy').classList.contains('hidden'))drawMy(); if(!$('pagePerfil').classList.contains('hidden'))drawPerfil();
   layer.clearLayers();
   const q=$('search').value.trim().toLowerCase(), now=Date.now();
   plans.forEach(p=>{
@@ -212,14 +221,30 @@ function render(){
   });
 }
 $('search').oninput=render;
-$('myBtn').onclick=()=>{
-  const mine=plans.filter(p=>p.org===me||(p.apuntados||[]).includes(me)||(p.pendientes||[]).includes(me)).sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
-  $('myList').innerHTML=mine.length?mine.map(p=>`<div class="item" onclick="showPlan('${p.id}')" style="cursor:pointer"><b>${esc(p.titulo)}</b><br><span class="tip">${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${p.org===me?'Creado por mí':(p.apuntados||[]).includes(me)?'Apuntado':'Pendiente'}</span></div>`).join(''):'<p class="tip">Aún no tienes planes.</p>';
-  $('myView').classList.remove('hidden')};
-$('myClose').onclick=()=>$('myView').classList.add('hidden');
-window.showPlan=id=>{const p=planOf(id),m=markers[id]; $('myView').classList.add('hidden'); if(!p||!m)return; map.setView([p.lat,p.lng],Math.max(map.getZoom(),14)); m.openPopup()};
-$('menuBtn').onclick=()=>$('menu').classList.toggle('hidden');
-$('menu').onclick=()=>$('menu').classList.add('hidden');
+const fmtF=p=>new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const itemH=(p,tag)=>`<div class="item" onclick="showPlan('${p.id}')" style="cursor:pointer;background:#fff"><b>${esc(p.titulo)}</b><br><span class="tip">${fmtF(p)}${tag?' · '+tag:''}</span></div>`;
+function drawMy(){
+  const byDate=(a,b)=>new Date(a.fecha)-new Date(b.fecha);
+  const c=plans.filter(p=>p.org===me).sort(byDate), j=plans.filter(p=>p.org!==me&&((p.apuntados||[]).includes(me)||(p.pendientes||[]).includes(me))).sort(byDate);
+  $('myList').innerHTML='<h3>Los que he creado</h3>'+(c.length?c.map(p=>itemH(p,'')).join(''):'<p class="tip">Ninguno todavía.</p>')+'<h3>A los que estoy apuntado</h3>'+(j.length?j.map(p=>itemH(p,(p.apuntados||[]).includes(me)?'Apuntado':'Pendiente')).join(''):'<p class="tip">Ninguno todavía.</p>');
+}
+const INTS=['coches','comida','playa','senderismo','deporte','música','fiesta','juegos','cultura','mascotas'];
+function drawPerfil(){
+  if(!meData)return;
+  $('perfilDatos').innerHTML=`<b style="font-size:17px;color:#1c1c1e">${esc(meData.nombre)} ${esc(meData.apellido||'')}</b><br>@${esc(meData.usuario||'')}`;
+  const mi=meData.intereses||[];
+  $('intChips').innerHTML=INTS.map(t=>`<button class="chip ${mi.includes(t)?'on':''}" onclick="toggleInt('${t}')">${t}</button>`).join('');
+  const sug=plans.filter(p=>p.org!==me&&!(p.apuntados||[]).includes(me)&&(p.tags||[]).some(t=>mi.includes(String(t).toLowerCase()))).sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
+  $('sugList').innerHTML=!mi.length?'<p class="tip">Marca tus intereses y aquí te sugerimos planes.</p>':sug.length?sug.map(p=>itemH(p,'')).join(''):'<p class="tip">De momento no hay planes que coincidan.</p>';
+}
+window.toggleInt=async t=>{const mi=meData.intereses||[]; meData.intereses=mi.includes(t)?mi.filter(x=>x!==t):[...mi,t]; drawPerfil(); try{await updateDoc(doc(db,'users',me),{intereses:meData.intereses})}catch(e){}};
+function showTab(t){
+  $('pageMy').classList.toggle('hidden',t!=='my'); $('pagePerfil').classList.toggle('hidden',t!=='perfil');
+  document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  if(t==='my')drawMy(); if(t==='perfil')drawPerfil();
+}
+document.querySelectorAll('#tabbar button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+window.showPlan=id=>{const p=planOf(id),m=markers[id]; showTab('map'); if(!p||!m)return; map.setView([p.lat,p.lng],Math.max(map.getZoom(),14)); m.openPopup()};
 const planOf=id=>plans.find(x=>x.id===id);
 const myName=()=>meData.nombre+' '+(meData.apellido||'').charAt(0)+'.';
 
