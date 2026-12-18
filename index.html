@@ -108,7 +108,7 @@ details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:
 </div>
 
 <div id="pageMy" class="page hidden"><h2>Mis planes</h2><div id="myList"></div></div>
-<div id="pagePerfil" class="page hidden"><h2>Mi perfil</h2><div class="row"><input id="eNombre" placeholder="Nombre"><input id="eApellido" placeholder="Apellido"></div><div id="eUser" class="tip"></div><button id="saveDatos">Guardar cambios</button>
+<div id="pagePerfil" class="page hidden"><h2>Mi perfil</h2><div class="row"><input id="eNombre" placeholder="Nombre"><input id="eApellido" placeholder="Apellido"></div><div id="eUser" class="tip"></div><textarea id="eBio" rows="3" maxlength="200" placeholder="Sobre mí: edad, qué te gusta… (lo verán los organizadores y quienes se apunten a tus planes)"></textarea><button id="saveDatos">Guardar cambios</button>
   <h3>Apariencia</h3><div id="themeChips"></div>
   <h3>Mis intereses</h3><div id="intChips"></div>
   <h3>Planes para ti</h3><div id="sugList"></div>
@@ -225,7 +225,7 @@ function render(){
       else if(pend)main='<i>Pendiente de aprobación</i>';
       else if(lleno)main='<i>Completo</i>';
       else main=B('join',p.modo==='abierto'?'Apuntarme':'Pedir plaza');
-      more=B('ask','Preguntar al organizador',1)+`<button class="sec" onclick="follow('${p.org}')">${sigue?'Siguiendo ✔':'Seguir organizador'}</button>`+B('report','Denunciar',1);
+      more=`<button class="sec" onclick="viewProfile('${p.org}')">Ver perfil del organizador</button>`+B('ask','Preguntar al organizador',1)+`<button class="sec" onclick="follow('${p.org}')">${sigue?'Siguiendo ✔':'Seguir organizador'}</button>`+B('report','Denunciar',1);
     }
     markers[p.id]=L.marker([p.lat,p.lng],{icon:pinIcon(p.color)}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
       <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados'}${p.precio?' · '+esc(p.precio):''}${p.modo==='abierto'?'':' · con aprobación'}</p>
@@ -247,6 +247,7 @@ const INTS=['coches','comida','playa','senderismo','deporte','música','fiesta',
 function drawPerfil(){
   if(!meData)return; drawTheme();
   if(document.activeElement!==$('eNombre')&&document.activeElement!==$('eApellido')){$('eNombre').value=meData.nombre||'';$('eApellido').value=meData.apellido||''}
+  if(document.activeElement!==$('eBio'))$('eBio').value=meData.bio||'';
   $('eUser').textContent='Usuario: @'+(meData.usuario||'');
   const mi=meData.intereses||[];
   $('intChips').innerHTML=INTS.map(t=>`<button class="chip ${mi.includes(t)?'on':''}" onclick="toggleInt('${t}')">${t}</button>`).join('');
@@ -254,7 +255,7 @@ function drawPerfil(){
   $('sugList').innerHTML=!mi.length?'<p class="tip">Marca tus intereses y aquí te sugerimos planes.</p>':sug.length?sug.map(p=>itemH(p,'')).join(''):'<p class="tip">De momento no hay planes que coincidan.</p>';
 }
 $('saveDatos').onclick=async()=>{const n=$('eNombre').value.trim(),a=$('eApellido').value.trim(); if(!n||!a){alert('Falta nombre o apellido.');return}
-  try{await updateDoc(doc(db,'users',me),{nombre:n,apellido:a}); meData.nombre=n; meData.apellido=a; alert('Guardado.')}catch(e){alert('No se pudo guardar.')}};
+  try{await updateDoc(doc(db,'users',me),{nombre:n,apellido:a,bio:$('eBio').value.trim().slice(0,200)}); meData.nombre=n; meData.apellido=a; meData.bio=$('eBio').value.trim().slice(0,200); alert('Guardado.')}catch(e){alert('No se pudo guardar.')}};
 const THEMES=[['auto','Automático'],['light','Claro'],['dark','Oscuro']];
 const getTheme=()=>{try{return localStorage.getItem('wi_theme')||'auto'}catch(e){return 'auto'}};
 function applyTheme(){const t=getTheme(); const dk=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.dark=dk?'1':'0'; const m=document.querySelector('meta[name=theme-color]'); if(m)m.content=dk?'#11111a':'#5b5bf0'}
@@ -383,10 +384,11 @@ window.manage=async id=>{const p0=planOf(id); if(!p0)return;
   const askers={}; snap.docs.forEach(d=>{const m=d.data(); if(m.u===m.asker)askers[m.asker]=m.n});
   openPanel('Gestionar: '+p0.titulo,{html:()=>{
     const p=planOf(id)||p0, nm=names(p);
-    const pe=(p.pendientes||[]).map(u=>`<div class="item">${esc(nm[u]||'Usuario')} <button onclick="decide('${id}','${u}',true)">Aceptar</button><button class="sec" onclick="decide('${id}','${u}',false)">Rechazar</button></div>`).join('')||'<p class="tip">Sin solicitudes pendientes.</p>';
+    const pe=(p.pendientes||[]).map(u=>`<div class="item">${esc(nm[u]||'Usuario')} <button class="sec" onclick="viewProfile('${u}')">Ver perfil</button><button onclick="decide('${id}','${u}',true)">Aceptar</button><button class="sec" onclick="decide('${id}','${u}',false)">Rechazar</button></div>`).join('')||'<p class="tip">Sin solicitudes pendientes.</p>';
     const th=Object.keys(askers).map(u=>`<div class="item">${esc(askers[u])} <button class="sec" onclick="openThread('${id}','${u}')">Ver mensajes</button><button class="sec" onclick="block('${u}')">${(meData.bloqueados||[]).includes(u)?'Bloqueado':'Bloquear'}</button></div>`).join('')||'<p class="tip">Nadie te ha escrito.</p>';
-    const ap=(p.apuntados||[]).map(u=>`<div class="item">${esc(nm[u]||'Usuario')} <button class="sec" onclick="block('${u}')">Bloquear</button></div>`).join('')||'<p class="tip">Nadie apuntado todavía.</p>';
+    const ap=(p.apuntados||[]).map(u=>`<div class="item">${esc(nm[u]||'Usuario')} <button class="sec" onclick="viewProfile('${u}')">Ver perfil</button><button class="sec" onclick="block('${u}')">Bloquear</button></div>`).join('')||'<p class="tip">Nadie apuntado todavía.</p>';
     return `<b>Solicitudes</b>${pe}<b>Apuntados</b>${ap}<b>Mensajes recibidos</b>${th}`}})};
+window.viewProfile=async u=>{try{const d=await getDoc(doc(db,'users',u)); const x=d.data()||{}; alert((x.nombre||'Usuario')+' '+((x.apellido||'').charAt(0)?(x.apellido||'').charAt(0)+'.':'')+'\n\n'+(x.bio||'Sin descripción.')+((x.intereses||[]).length?'\n\nIntereses: '+x.intereses.join(', '):''))}catch(e){alert('No se pudo cargar el perfil.')}};
 window.decide=async(id,u,ok)=>{const p=planOf(id); if(!p)return;
   const up={pendientes:arrayRemove(u)};
   if(ok&&(!(p.plazas>0)||(p.apuntados||[]).length<p.plazas))up.apuntados=arrayUnion(u);
