@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who's In</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff6b35">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f4f5f7;color:#1c1c1e}
+.hidden{display:none!important}
+.auth{max-width:380px;margin:8vh auto;padding:24px;background:#fff;border-radius:16px;box-shadow:0 4px 20px #0001}
+.auth h1{margin:0 0 4px;font-size:28px}
+.auth p{margin:0 0 16px;color:#666}
+input,textarea,select,button{font:inherit;width:100%;padding:10px;margin:5px 0;border:1px solid #ccc;border-radius:10px;background:#fff}
+button{background:#ff6b35;color:#fff;border:0;font-weight:600;cursor:pointer}
+button.sec{background:#e8e8ec;color:#1c1c1e}
+.link{background:none;color:#ff6b35;border:0;padding:6px}
+#app{display:flex;flex-direction:column;height:100vh}
+header{display:flex;gap:8px;align-items:center;padding:8px 10px;background:#fff;box-shadow:0 1px 6px #0002;z-index:1000}
+header b{font-size:18px;white-space:nowrap}
+header input{margin:0;flex:1}
+header button{width:auto;padding:8px 12px;margin:0}
+#map{flex:1}
+#form{position:absolute;z-index:1001;left:50%;top:60px;transform:translateX(-50%);width:min(380px,94vw);max-height:80vh;overflow:auto;background:#fff;padding:16px;border-radius:16px;box-shadow:0 6px 30px #0004}
+.row{display:flex;gap:8px}
+.tip{font-size:13px;color:#666}
+.card h3{margin:0 0 4px}
+.card p{margin:3px 0}
+.card button{padding:7px;margin-top:6px}
+#panel{position:absolute;z-index:1002;left:50%;top:60px;transform:translateX(-50%);width:min(400px,94vw);height:70vh;display:flex;flex-direction:column;background:#fff;padding:14px;border-radius:16px;box-shadow:0 6px 30px #0004}
+#panelBody{flex:1;overflow:auto;margin:8px 0}
+.msg{background:#eee;border-radius:10px;padding:6px 10px;margin:4px 0;max-width:85%}
+.msg.me{background:#ffe3d6;margin-left:auto}
+.msg small{display:block;color:#666;font-size:11px}
+.item{border:1px solid #ddd;border-radius:10px;padding:8px;margin:6px 0}
+</style>
+</head>
+<body>
+
+<div id="authView" class="auth">
+  <h1>Who's In</h1>
+  <p>Crea un plan, que se apunte quien quiera.</p>
+  <div id="regFields"><div class="row"><input id="rNombre" placeholder="Nombre"><input id="rApellido" placeholder="Apellido"></div></div>
+  <input id="rUser" placeholder="Usuario" autocapitalize="none">
+  <input id="rPass" type="password" placeholder="Contraseña (mínimo 6)">
+  <button id="authBtn">Crear cuenta</button>
+  <button id="toggleAuth" class="link">Ya tengo cuenta</button>
+  <div id="authMsg" class="tip"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <b>Who's In</b>
+    <input id="search" placeholder="Buscar: almuerzo, coches, mirador...">
+    <button id="newBtn">+ Plan</button>
+    <button id="gpsBtn" class="sec">📍</button>
+    <button id="outBtn" class="sec">Salir</button>
+  </header>
+  <div id="map"></div>
+</div>
+
+<div id="form" class="hidden">
+  <h3 style="margin-top:0">Nuevo plan</h3>
+  <input id="pTitulo" placeholder="Título (ej. Merienda en el mirador)">
+  <textarea id="pDesc" rows="2" placeholder="Descripción (opcional)"></textarea>
+  <div class="row"><input id="pFecha" type="datetime-local"><input id="pPlazas" type="number" min="1" placeholder="Plazas"></div>
+  <input id="pPrecio" placeholder="Precio aproximado (opcional, ej. 10€)">
+  <input id="pTags" placeholder="Etiquetas separadas por coma: coches, comida">
+  <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
+  <div class="tip" id="pLugar">Toca el mapa para elegir el sitio.</div>
+  <div class="row"><button id="saveBtn">Publicar</button><button id="cancelBtn" class="sec">Cancelar</button></div>
+</div>
+
+<div id="panel" class="hidden">
+  <div class="row"><b id="panelTitle" style="flex:1;align-self:center"></b><button id="panelClose" class="sec" style="width:auto">Cerrar</button></div>
+  <div id="panelBody"></div>
+  <div id="panelSend" class="row"><input id="panelInput" placeholder="Escribe un mensaje..."><button id="panelSendBtn" style="width:auto">Enviar</button></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,onSnapshot,query,where,arrayUnion,arrayRemove} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const app=initializeApp({
+  apiKey:"AIzaSyAZa3OrQCPtkWntRHmdrYPT4sA_FSzpUW8",
+  authDomain:"who-s-in-86ea6.firebaseapp.com",
+  projectId:"who-s-in-86ea6",
+  storageBucket:"who-s-in-86ea6.firebasestorage.app",
+  messagingSenderId:"307472636973",
+  appId:"1:307472636973:web:51f21f9c1025493b37aca4"
+});
+const auth=getAuth(app), db=getFirestore(app);
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let me=null, meData=null, plans=[], ratings=[], registering=true;
+let map, layer, pickMode=false, pickLatLng=null, pickMarker=null, ctx=null, unsubCtx=null, started=false;
+let rem=JSON.parse(localStorage.getItem('wi_rem')||'[]');
+
+/* ---------- Registro y login ---------- */
+$('toggleAuth').onclick=()=>{
+  registering=!registering;
+  $('regFields').classList.toggle('hidden',!registering);
+  $('authBtn').textContent=registering?'Crear cuenta':'Entrar';
+  $('toggleAuth').textContent=registering?'Ya tengo cuenta':'Crear cuenta nueva';
+  $('authMsg').textContent='';
+};
+const emailOf=u=>u+'@whosin.app';
+$('authBtn').onclick=async()=>{
+  const u=$('rUser').value.trim().toLowerCase().replace(/[^a-z0-9._-]/g,''), p=$('rPass').value;
+  if(!u||p.length<6){$('authMsg').textContent='Usuario (letras, números, . _ -) y contraseña de al menos 6 caracteres.';return}
+  $('authMsg').textContent='Un momento...';
+  try{
+    if(registering){
+      const n=$('rNombre').value.trim(), a=$('rApellido').value.trim();
+      if(!n||!a){$('authMsg').textContent='Falta nombre y apellido.';return}
+      const cred=await createUserWithEmailAndPassword(auth,emailOf(u),p);
+      await setDoc(doc(db,'users',cred.user.uid),{nombre:n,apellido:a,usuario:u,siguiendo:[],bloqueados:[]});
+    } else await signInWithEmailAndPassword(auth,emailOf(u),p);
+  }catch(e){
+    const m={'auth/email-already-in-use':'Ese usuario ya existe.','auth/invalid-credential':'Usuario o contraseña incorrectos.','auth/weak-password':'Contraseña demasiado débil.'}[e.code];
+    $('authMsg').textContent=m||('Error: '+e.code);
+  }
+};
+$('outBtn').onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,async user=>{
+  if(!user){me=null;$('app').classList.add('hidden');$('authView').classList.remove('hidden');return}
+  me=user.uid;
+  let snap=await getDoc(doc(db,'users',me));
+  for(let i=0;i<5&&!snap.exists();i++){await new Promise(r=>setTimeout(r,500));snap=await getDoc(doc(db,'users',me))}
+  meData=snap.data()||{nombre:'Usuario',apellido:'',usuario:'?',siguiendo:[],bloqueados:[]};
+  start();
+});
+
+/* ---------- Mapa y planes ---------- */
+function start(){
+  $('authView').classList.add('hidden'); $('app').classList.remove('hidden');
+  if(!started){
+    started=true;
+    map=L.map('map').setView([28.68,-17.85],10);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+    layer=L.layerGroup().addTo(map);
+    map.on('click',e=>{ if(!pickMode)return; pickLatLng=e.latlng;
+      if(pickMarker)pickMarker.setLatLng(e.latlng); else pickMarker=L.marker(e.latlng).addTo(map);
+      $('pLugar').textContent='Sitio elegido ✔'; });
+    onSnapshot(collection(db,'plans'),s=>{plans=s.docs.map(d=>({id:d.id,...d.data()}));render();if(ctx&&ctx.html)drawPanel()});
+    onSnapshot(collection(db,'ratings'),s=>{ratings=s.docs.map(d=>d.data());render()});
+  }
+  setTimeout(()=>map.invalidateSize(),50);
+}
+const names=p=>p.nombres||{};
+function stars(o){const r=ratings.filter(x=>x.org===o); if(!r.length)return '(sin valoraciones)';
+  return '★ '+(r.reduce((a,x)=>a+x.s,0)/r.length).toFixed(1)+' ('+r.length+')'}
+
+function render(){
+  if(!layer||!me)return;
+  layer.clearLayers();
+  const q=$('search').value.trim().toLowerCase(), now=Date.now();
+  plans.forEach(p=>{
+    const tags=p.tags||[], ap=p.apuntados||[], pe=p.pendientes||[];
+    const hay=((p.titulo||'')+' '+(p.desc||'')+' '+tags.join(' ')).toLowerCase();
+    if(q&&!hay.includes(q))return;
+    const t=new Date(p.fecha).getTime(), past=t<now;
+    if(t<now-43200000)return;
+    const yo=ap.includes(me), pend=pe.includes(me), mio=p.org===me, lleno=ap.length>=p.plazas;
+    if(past&&!yo&&!mio)return;
+    const f=new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    let btn='';
+    if(mio)btn=`<button onclick="manage('${p.id}')">Gestionar (${pe.length} pendientes)</button><button class="sec" onclick="chat('${p.id}')">Chat del plan</button>`;
+    else if(yo)btn=`<button onclick="leave('${p.id}')">Apuntado ✔ (salir)</button><button class="sec" onclick="chat('${p.id}')">Chat del plan</button>`;
+    else if(pend)btn='<i>Pendiente de aprobación</i>';
+    else if(lleno)btn='<i>Completo</i>';
+    else btn=`<button onclick="join('${p.id}')">${p.modo==='abierto'?'Apuntarme':'Pedir plaza'}</button>`;
+    const sigue=(meData.siguiendo||[]).includes(p.org);
+    const gm=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+    L.marker([p.lat,p.lng]).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
+      <p>${f}</p><p>${ap.length}/${p.plazas} plazas${p.precio?' · '+esc(p.precio):''}</p>
+      ${p.desc?`<p>${esc(p.desc)}</p>`:''}<p class="tip">${tags.map(esc).join(' · ')}</p>
+      <p class="tip">Organiza: ${esc(p.orgName)} ${stars(p.org)} · ${p.modo==='abierto'?'Abierto':'Con aprobación'}</p>
+      ${btn}${mio?'':`<button class="sec" onclick="ask('${p.id}')">Preguntar al organizador</button><button class="sec" onclick="follow('${p.org}')">${sigue?'Siguiendo ✔':'Seguir organizador'}</button>`}${past&&yo?`<button onclick="rate('${p.id}')">Valorar organizador</button>`:''}
+      <p><a href="${gm}" target="_blank">Cómo llegar</a> · <a href="#" onclick="report('${p.id}');return false">Denunciar</a></p></div>`);
+  });
+}
+$('search').oninput=render;
+const planOf=id=>plans.find(x=>x.id===id);
+const myName=()=>meData.nombre+' '+(meData.apellido||'').charAt(0)+'.';
+
+window.join=async id=>{const p=planOf(id); if(!p)return;
+  if((p.bloqueados||[]).includes(me)){alert('No puedes apuntarte a este plan.');return}
+  const campo=p.modo==='abierto'?'apuntados':'pendientes';
+  const m=parseInt(prompt('¿Cuántos minutos antes quieres el recordatorio?','60'));
+  await updateDoc(doc(db,'plans',id),{[campo]:arrayUnion(me),['nombres.'+me]:myName()});
+  if(m>0){rem.push({id,user:me,at:new Date(p.fecha).getTime()-m*60000});localStorage.setItem('wi_rem',JSON.stringify(rem));
+    if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}
+  map.closePopup()};
+window.leave=async id=>{await updateDoc(doc(db,'plans',id),{apuntados:arrayRemove(me)});map.closePopup()};
+window.follow=async o=>{const ref=doc(db,'users',me), s=(meData.siguiendo||[]).includes(o);
+  await updateDoc(ref,{siguiendo:s?arrayRemove(o):arrayUnion(o)});
+  meData.siguiendo=s?meData.siguiendo.filter(x=>x!==o):[...(meData.siguiendo||[]),o]; map.closePopup(); render()};
+window.rate=async id=>{const p=planOf(id); if(!p)return;
+  const s=parseInt(prompt('Puntúa al organizador del 1 al 5')); if(!(s>=1&&s<=5))return;
+  await setDoc(doc(db,'ratings',id+'_'+me),{org:p.org,by:me,plan:id,s}); map.closePopup()};
+window.report=async id=>{const why=prompt('¿Por qué denuncias este plan?'); if(!why)return;
+  await addDoc(collection(db,'reports'),{plan:id,by:me,why,ts:Date.now()}); alert('Denuncia enviada.')};
+
+/* ---------- Crear plan ---------- */
+$('newBtn').onclick=()=>{pickMode=true;pickLatLng=null;$('pLugar').textContent='Toca el mapa para elegir el sitio.';$('form').classList.remove('hidden')};
+$('cancelBtn').onclick=closeForm;
+function closeForm(){pickMode=false;$('form').classList.add('hidden');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}}
+$('saveBtn').onclick=async()=>{
+  const t=$('pTitulo').value.trim(), f=$('pFecha').value, n=parseInt($('pPlazas').value);
+  if(!t||!f||!n||!pickLatLng){alert('Falta título, fecha, plazas o sitio en el mapa.');return}
+  await addDoc(collection(db,'plans'),{titulo:t,desc:$('pDesc').value.trim(),fecha:f,plazas:n,
+    precio:$('pPrecio').value.trim(),tags:$('pTags').value.split(',').map(s=>s.trim()).filter(Boolean),
+    modo:$('pModo').value,lat:pickLatLng.lat,lng:pickLatLng.lng,org:me,orgName:myName(),
+    apuntados:[],pendientes:[],nombres:{},bloqueados:meData.bloqueados||[],ts:Date.now()});
+  ['pTitulo','pDesc','pFecha','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');
+  closeForm();
+};
+$('gpsBtn').onclick=()=>{
+  if(!navigator.geolocation){alert('Tu navegador no tiene GPS.');return}
+  navigator.geolocation.getCurrentPosition(
+    p=>{map.setView([p.coords.latitude,p.coords.longitude],13);L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:8,color:'#06f'}).addTo(map)},
+    ()=>alert('No se pudo obtener tu ubicación.'));
+};
+
+/* ---------- Panel: chat, mensajes y gestión ---------- */
+function openPanel(title,c){closePanel();ctx=c;$('panelTitle').textContent=title;$('panel').classList.remove('hidden');
+  $('panelSend').classList.toggle('hidden',!c.send);
+  if(c.listen)unsubCtx=c.listen(list=>{c.list=list;drawPanel()}); else drawPanel()}
+function closePanel(){if(unsubCtx){unsubCtx();unsubCtx=null} ctx=null;$('panel').classList.add('hidden')}
+function drawPanel(){
+  if(!ctx)return; const b=$('panelBody');
+  if(ctx.html){b.innerHTML=ctx.html();return}
+  const list=ctx.list||[];
+  b.innerHTML=list.length?list.map(m=>`<div class="msg ${m.u===me?'me':''}"><small>${esc(m.n)} · ${new Date(m.ts).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</small>${esc(m.t)}</div>`).join(''):'<p class="tip">Aún no hay mensajes.</p>';
+  b.scrollTop=b.scrollHeight;
+}
+$('panelClose').onclick=closePanel;
+$('panelSendBtn').onclick=async()=>{
+  const t=$('panelInput').value.trim(); if(!t||!ctx||!ctx.send)return;
+  $('panelInput').value=''; await ctx.send({u:me,n:myName(),t,ts:Date.now()});
+};
+$('panelInput').onkeydown=e=>{if(e.key==='Enter')$('panelSendBtn').click()};
+
+window.chat=id=>{const p=planOf(id); if(!p)return; const col=collection(db,'plans',id,'chat');
+  openPanel('Chat: '+p.titulo,{
+    listen:cb=>onSnapshot(col,s=>cb(s.docs.map(d=>d.data()).sort((a,b)=>a.ts-b.ts))),
+    send:m=>addDoc(col,m)})};
+function dmCtx(p,asker){const col=collection(db,'dms');
+  return {listen:cb=>onSnapshot(query(col,where('plan','==',p.id),where('asker','==',asker)),s=>cb(s.docs.map(d=>d.data()).sort((a,b)=>a.ts-b.ts))),
+    send:m=>addDoc(col,{...m,plan:p.id,asker,org:p.org})}}
+window.ask=id=>{const p=planOf(id); if(!p)return;
+  if((p.bloqueados||[]).includes(me)){alert('No puedes escribir a este organizador.');return}
+  openPanel('Pregunta a '+p.orgName,dmCtx(p,me))};
+window.openThread=(id,u)=>{const p=planOf(id); if(!p)return; openPanel('Mensajes',dmCtx(p,u))};
+window.manage=async id=>{const p0=planOf(id); if(!p0)return;
+  const snap=await getDocs(query(collection(db,'dms'),where('plan','==',id)));
+  const askers={}; snap.docs.forEach(d=>{const m=d.data(); if(m.u===m.asker)askers[m.asker]=m.n});
+  openPanel('Gestionar: '+p0.titulo,{html:()=>{
+    const p=planOf(id)||p0, nm=names(p);
+    const pe=(p.pendientes||[]).map(u=>`<div class="item">${esc(nm[u]||'Usuario')} <button onclick="decide('${id}','${u}',true)">Aceptar</button><button class="sec" onclick="decide('${id}','${u}',false)">Rechazar</button></div>`).join('')||'<p class="tip">Sin solicitudes pendientes.</p>';
+    const th=Object.keys(askers).map(u=>`<div class="item">${esc(askers[u])} <button class="sec" onclick="openThread('${id}','${u}')">Ver mensajes</button><button class="sec" onclick="block('${u}')">${(meData.bloqueados||[]).includes(u)?'Bloqueado':'Bloquear'}</button></div>`).join('')||'<p class="tip">Nadie te ha escrito.</p>';
+    const ap=(p.apuntados||[]).map(u=>`<div class="item">${esc(nm[u]||'Usuario')} <button class="sec" onclick="block('${u}')">Bloquear</button></div>`).join('')||'<p class="tip">Nadie apuntado todavía.</p>';
+    return `<b>Solicitudes</b>${pe}<b>Apuntados</b>${ap}<b>Mensajes recibidos</b>${th}`}})};
+window.decide=async(id,u,ok)=>{const p=planOf(id); if(!p)return;
+  const up={pendientes:arrayRemove(u)};
+  if(ok&&(p.apuntados||[]).length<p.plazas)up.apuntados=arrayUnion(u);
+  await updateDoc(doc(db,'plans',id),up)};
+window.block=async u=>{
+  await updateDoc(doc(db,'users',me),{bloqueados:arrayUnion(u)});
+  meData.bloqueados=[...(meData.bloqueados||[]),u];
+  for(const p of plans.filter(x=>x.org===me))
+    await updateDoc(doc(db,'plans',p.id),{bloqueados:arrayUnion(u),apuntados:arrayRemove(u),pendientes:arrayRemove(u)});
+  alert('Usuario bloqueado.')};
+
+/* ---------- Recordatorios (con la página abierta) ---------- */
+setInterval(()=>{ if(!me)return; const now=Date.now();
+  rem.forEach(r=>{ if(r.user!==me||r.done||now<r.at)return; r.done=true;
+    const p=planOf(r.id); if(!p||!(p.apuntados||[]).includes(me))return;
+    const msg='Recordatorio: "'+p.titulo+'" a las '+new Date(p.fecha).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+    if(window.Notification&&Notification.permission==='granted')new Notification("Who's In",{body:msg}); else alert(msg);
+  }); localStorage.setItem('wi_rem',JSON.stringify(rem))},30000);
+</script>
+</body>
+</html>
