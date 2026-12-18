@@ -69,6 +69,8 @@ header button{width:auto;padding:8px 12px;margin:0}
   <input id="pTitulo" placeholder="Título (ej. Merienda en el mirador)">
   <textarea id="pDesc" rows="2" placeholder="Descripción (opcional)"></textarea>
   <div style="font-size:12px;margin:4px 0 2px">Fecha y hora del plan (toca y elige la hora)</div><div class="row"><input id="pFecha" type="datetime-local"><input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)"></div>
+  <div style="font-size:12px;margin:4px 0 2px">Hora de fin (opcional, vacío = sin hora de fin)</div><input id="pFin" type="datetime-local">
+  <div style="font-size:12px;margin:4px 0 2px">Color en el mapa <input id="pColor" type="color" value="#ff6b35"></div>
   <input id="pPrecio" placeholder="Precio aproximado (opcional, ej. 10€)">
   <input id="pTags" placeholder="Etiquetas separadas por coma: coches, comida">
   <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
@@ -159,7 +161,7 @@ function start(){
     map.on('click',e=>{ if(!pickMode)return; pickLatLng=e.latlng;
       if(pickMarker)pickMarker.setLatLng(e.latlng); else pickMarker=L.marker(e.latlng).addTo(map);
       $('pLugar').textContent='Sitio elegido ✔'; $('pickBanner').classList.add('hidden'); $('form').classList.remove('hidden'); });
-    onSnapshot(collection(db,'plans'),s=>{plans=s.docs.map(d=>({id:d.id,...d.data()}));render();if(ctx&&ctx.html)drawPanel()});
+    onSnapshot(collection(db,'plans'),s=>{plans=s.docs.map(d=>({id:d.id,...d.data()}));render();setTimeout(reviewPlans,1500);if(ctx&&ctx.html)drawPanel()});
     onSnapshot(collection(db,'ratings'),s=>{ratings=s.docs.map(d=>d.data());render()});
   }
   setTimeout(()=>map.invalidateSize(),50);
@@ -187,7 +189,7 @@ function render(){
     else btn=`<button onclick="join('${p.id}')">${p.modo==='abierto'?'Apuntarme':'Pedir plaza'}</button>`;
     const sigue=(meData.siguiendo||[]).includes(p.org);
     const gm=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
-    L.marker([p.lat,p.lng]).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
+    L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:`<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:'#ff6b35'};border:2px solid #fff;box-shadow:0 1px 5px #0006"></div>`,iconSize:[22,22],iconAnchor:[11,22],popupAnchor:[0,-22]})}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
       <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados · sin límite'}${p.precio?' · '+esc(p.precio):''}</p>
       ${p.desc?`<p>${esc(p.desc)}</p>`:''}<p class="tip">${tags.map(esc).join(' · ')}</p>
       <p class="tip">Organiza: ${esc(p.orgName)} ${stars(p.org)} · ${p.modo==='abierto'?'Abierto':'Con aprobación'}</p>
@@ -229,13 +231,24 @@ $('repSend').onclick=async()=>{
 window.editPlan=id=>{const p=planOf(id); if(!p)return; map.closePopup();
 editingId=id; pickMode=true; pickLatLng=L.latLng(p.lat,p.lng);
 if(pickMarker)map.removeLayer(pickMarker); pickMarker=L.marker(pickLatLng).addTo(map);
-$('pTitulo').value=p.titulo||''; $('pDesc').value=p.desc||''; $('pFecha').value=p.fecha||''; $('pPlazas').value=p.plazas>0?p.plazas:''; $('pPrecio').value=p.precio||''; $('pTags').value=(p.tags||[]).join(', '); $('pModo').value=p.modo||'abierto';
+$('pTitulo').value=p.titulo||''; $('pDesc').value=p.desc||''; $('pFecha').value=p.fecha||''; $('pFin').value=p.fin||''; $('pColor').value=p.color||'#ff6b35'; $('pPlazas').value=p.plazas>0?p.plazas:''; $('pPrecio').value=p.precio||''; $('pTags').value=(p.tags||[]).join(', '); $('pModo').value=p.modo||'abierto';
 $('pLugar').textContent='Sitio actual conservado. Toca el mapa para cambiarlo.'; $('formTitle').textContent='Editar plan'; $('form').classList.remove('hidden')};
 window.delPlan=async id=>{if(!confirm('¿Eliminar este plan? No se puede deshacer.'))return; await deleteDoc(doc(db,'plans',id)); map.closePopup()};
 /* ---------- Crear plan ---------- */
-$('newBtn').onclick=()=>{editingId=null;$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Sitio sin elegir.';$('form').classList.remove('hidden')};
+$('newBtn').onclick=()=>{editingId=null;$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');$('pColor').value='#ff6b35';if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Sitio sin elegir.';$('form').classList.remove('hidden')};
 $('pickBtn').onclick=()=>{pickMode=true;$('form').classList.add('hidden');$('pickBanner').classList.remove('hidden')};
 $('cancelBtn').onclick=closeForm;
+let reviewing=false;
+async function reviewPlans(){
+  if(reviewing||!me)return; reviewing=true;
+  try{ for(const p of plans.filter(x=>x.org===me)){
+    const end=new Date(p.fin||p.fecha).getTime(), now=Date.now();
+    if(!(now>end+86400000)||(p.revisado||0)+86400000>now)continue;
+    if(confirm('El plan "'+p.titulo+'" terminó hace más de 24 h.\n\nAceptar = sigue activo (te lo preguntaré de nuevo en 24 h).\nCancelar = finalizado: se elimina.'))await updateDoc(doc(db,'plans',p.id),{revisado:now}); else await deleteDoc(doc(db,'plans',p.id));
+  }}catch(e){}
+  reviewing=false;
+}
+setInterval(reviewPlans,600000);
 function closeForm(){$('pickBanner').classList.add('hidden');editingId=null;pickMode=false;$('form').classList.add('hidden');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}}
 $('saveBtn').onclick=async()=>{
   const t=$('pTitulo').value.trim(), f=$('pFecha').value, n=parseInt($('pPlazas').value);
@@ -243,9 +256,9 @@ $('saveBtn').onclick=async()=>{
   if(!editingId&&!confirm('El plan es el '+new Date(f).toLocaleString('es-ES',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. ¿Correcto?'))return;
   const base={titulo:t,desc:$('pDesc').value.trim(),fecha:f,plazas:n>0?n:0,
     precio:$('pPrecio').value.trim(),tags:$('pTags').value.split(',').map(s=>s.trim()).filter(Boolean),
-    modo:$('pModo').value,lat:pickLatLng.lat,lng:pickLatLng.lng};
+    fin:$('pFin').value,color:$('pColor').value,modo:$('pModo').value,lat:pickLatLng.lat,lng:pickLatLng.lng};
   if(editingId)await updateDoc(doc(db,'plans',editingId),base); else await addDoc(collection(db,'plans'),{...base,org:me,orgName:myName(),apuntados:[],pendientes:[],nombres:{},bloqueados:meData.bloqueados||[],ts:Date.now()});
-  ['pTitulo','pDesc','pFecha','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');
+  ['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');
   closeForm();
 };
 $('gpsBtn').onclick=()=>{
