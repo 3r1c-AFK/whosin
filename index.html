@@ -18,13 +18,17 @@ input,textarea,select,button{font:inherit;width:100%;padding:10px;margin:5px 0;b
 button{background:#ff6b35;color:#fff;border:0;font-weight:600;cursor:pointer}
 button.sec{background:#e8e8ec;color:#1c1c1e}
 .link{background:none;color:#ff6b35;border:0;padding:6px}
-#app{display:flex;flex-direction:column;height:100vh}
-header{display:flex;gap:8px;align-items:center;padding:8px 10px;background:#fff;box-shadow:0 1px 6px #0002;z-index:1000}
-header b{font-size:18px;white-space:nowrap}
-header input{margin:0;flex:1}
-header button{width:auto;padding:8px 12px;margin:0}
-#map{flex:1}
-#form{position:absolute;z-index:1001;left:50%;top:60px;transform:translateX(-50%);width:min(380px,94vw);max-height:80vh;overflow:auto;background:#fff;padding:16px;border-radius:16px;box-shadow:0 6px 30px #0004}
+#app{position:fixed;inset:0}
+#topbar{position:absolute;z-index:1000;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;padding:6px 8px;background:#fff;border-radius:24px;box-shadow:0 2px 12px #0003}
+#menu{position:absolute;z-index:1000;top:62px;right:10px;width:170px;background:#fff;border-radius:14px;box-shadow:0 4px 20px #0003;padding:6px}
+#newBtn{position:absolute;z-index:1000;right:18px;bottom:28px;width:64px;height:64px;border-radius:50%;font-size:34px;line-height:1;padding:0;box-shadow:0 4px 14px #0004}
+details.more{margin-top:6px}
+details.more summary{cursor:pointer;color:#666;font-size:13px}
+.card .main{margin-top:8px}
+#topbar input{margin:0;flex:1;border:0;background:transparent}
+#topbar button{width:auto;padding:8px 12px;margin:0;border-radius:18px}
+#map{position:absolute;inset:0}
+#form{position:absolute;z-index:1001;left:50%;top:70px;transform:translateX(-50%);width:min(380px,94vw);max-height:80vh;overflow:auto;background:#fff;padding:16px;border-radius:16px;box-shadow:0 6px 30px #0004}
 .row{display:flex;gap:8px}
 .tip{font-size:13px;color:#666}
 .card h3{margin:0 0 4px}
@@ -53,28 +57,27 @@ header button{width:auto;padding:8px 12px;margin:0}
 </div>
 
 <div id="app" class="hidden">
-  <header>
-    <b>Who's In</b>
-    <input id="search" placeholder="Buscar: almuerzo, coches, mirador...">
-    <button id="newBtn">+ Plan</button>
-    <button id="gpsBtn" class="sec">📍</button>
-    <button id="outBtn" class="sec">Salir</button>
-  </header>
+  <div id="topbar"><input id="search" placeholder="Buscar planes"><button id="menuBtn" class="sec">⋯</button></div>
+  <div id="menu" class="hidden"><button id="gpsBtn" class="sec">📍 Mi ubicación</button><button id="outBtn" class="sec">Salir</button></div>
   <div id="map"></div>
+  <button id="newBtn">+</button>
 </div>
 
 <div id="pickBanner" class="hidden" style="position:absolute;z-index:1002;left:50%;top:70px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px">Toca el mapa para elegir el sitio</div>
 <div id="form" class="hidden">
   <h3 id="formTitle" style="margin-top:0">Nuevo plan</h3>
   <input id="pTitulo" placeholder="Título (ej. Merienda en el mirador)">
-  <textarea id="pDesc" rows="2" placeholder="Descripción (opcional)"></textarea>
-  <div style="font-size:12px;margin:4px 0 2px">Fecha y hora del plan (toca y elige la hora)</div><div class="row"><input id="pFecha" type="datetime-local"><input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)"></div>
-  <div style="font-size:12px;margin:4px 0 2px">Hora de fin (opcional, vacío = sin hora de fin)</div><input id="pFin" type="datetime-local">
-  <div style="font-size:12px;margin:4px 0 2px">Color en el mapa <select id="pColor" style="width:auto;display:inline-block"><option value="#ff6b35" style="color:#ff6b35">● Naranja</option><option value="#e53935" style="color:#e53935">● Rojo</option><option value="#1e88e5" style="color:#1e88e5">● Azul</option><option value="#43a047" style="color:#43a047">● Verde</option><option value="#fdd835" style="color:#fdd835">● Amarillo</option><option value="#212121" style="color:#212121">● Negro</option><option value="#ffffff" style="color:#999">● Blanco</option></select></div>
-  <input id="pPrecio" placeholder="Precio aproximado (opcional, ej. 10€)">
-  <input id="pTags" placeholder="Etiquetas separadas por coma: coches, comida">
-  <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
+  <input id="pFecha" type="datetime-local" aria-label="Fecha y hora">
   <div class="tip" id="pLugar">Sitio sin elegir.</div><button type="button" id="pickBtn" class="sec">Elegir sitio en el mapa</button>
+  <details class="more"><summary>Más opciones</summary>
+  <textarea id="pDesc" rows="2" placeholder="Descripción"></textarea>
+  <div class="tip">Hora de fin (vacío = sin hora de fin)</div><input id="pFin" type="datetime-local">
+  <input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)">
+  <input id="pPrecio" placeholder="Precio aproximado (ej. 10€)">
+  <input id="pTags" placeholder="Etiquetas: coches, comida">
+  <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
+  <div class="tip" style="margin-top:6px">Color <select id="pColor" style="width:auto;display:inline-block"><option value="#ff6b35" style="color:#ff6b35">● Naranja</option><option value="#e53935" style="color:#e53935">● Rojo</option><option value="#1e88e5" style="color:#1e88e5">● Azul</option><option value="#43a047" style="color:#43a047">● Verde</option><option value="#fdd835" style="color:#fdd835">● Amarillo</option><option value="#212121" style="color:#212121">● Negro</option><option value="#ffffff" style="color:#999">● Blanco</option></select></div>
+  </details>
   <div class="row"><button id="saveBtn">Publicar</button><button id="cancelBtn" class="sec">Cancelar</button></div>
 </div>
 
@@ -181,23 +184,29 @@ function render(){
     const t=new Date(p.fecha).getTime(), past=t<now;
     const yo=ap.includes(me), pend=pe.includes(me), mio=p.org===me, lleno=p.plazas>0&&ap.length>=p.plazas;
     const f=new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-    let btn='';
-    if(mio)btn=`<button onclick="manage('${p.id}')">Gestionar (${pe.length} pendientes)</button><button class="sec" onclick="chat('${p.id}')">Chat del plan</button><button class="sec" onclick="editPlan('${p.id}')">Editar</button><button class="sec" onclick="delPlan('${p.id}')">Eliminar</button>`;
-    else if(yo)btn=`<button onclick="leave('${p.id}')">Apuntado ✔ (salir)</button><button class="sec" onclick="chat('${p.id}')">Chat del plan</button>`;
-    else if(pend)btn='<i>Pendiente de aprobación</i>';
-    else if(lleno)btn='<i>Completo</i>';
-    else btn=`<button onclick="join('${p.id}')">${p.modo==='abierto'?'Apuntarme':'Pedir plaza'}</button>`;
     const sigue=(meData.siguiendo||[]).includes(p.org);
     const gm=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+    const B=(fn,t,sec)=>`<button class="${sec?'sec':''}" onclick="${fn}('${p.id}')">${t}</button>`;
+    let main='', more='';
+    if(mio){main=B('manage',`Gestionar${pe.length?' ('+pe.length+')':''}`)+B('chat','Chat',1); more=B('editPlan','Editar',1)+B('delPlan','Eliminar',1)}
+    else{
+      if(yo)main=B('leave','Apuntado ✔ (salir)')+B('chat','Chat',1)+(past?B('rate','Valorar',1):'');
+      else if(pend)main='<i>Pendiente de aprobación</i>';
+      else if(lleno)main='<i>Completo</i>';
+      else main=B('join',p.modo==='abierto'?'Apuntarme':'Pedir plaza');
+      more=B('ask','Preguntar al organizador',1)+`<button class="sec" onclick="follow('${p.org}')">${sigue?'Siguiendo ✔':'Seguir organizador'}</button>`+B('report','Denunciar',1);
+    }
     L.marker([p.lat,p.lng],{icon:pinIcon(p.color)}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
-      <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados · sin límite'}${p.precio?' · '+esc(p.precio):''}</p>
-      ${p.desc?`<p>${esc(p.desc)}</p>`:''}<p class="tip">${tags.map(esc).join(' · ')}</p>
-      <p class="tip">Organiza: ${esc(p.orgName)} ${stars(p.org)} · ${p.modo==='abierto'?'Abierto':'Con aprobación'}</p>
-      ${btn}${mio?'':`<button class="sec" onclick="ask('${p.id}')">Preguntar al organizador</button><button class="sec" onclick="follow('${p.org}')">${sigue?'Siguiendo ✔':'Seguir organizador'}</button>`}${past&&yo?`<button onclick="rate('${p.id}')">Valorar organizador</button>`:''}
-      <p><a href="${gm}" target="_blank">Cómo llegar</a> · <a href="#" onclick="report('${p.id}');return false">Denunciar</a></p></div>`);
+      <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados'}${p.precio?' · '+esc(p.precio):''}${p.modo==='abierto'?'':' · con aprobación'}</p>
+      ${p.desc?`<p>${esc(p.desc)}</p>`:''}
+      <p class="tip">${esc(p.orgName)} ${stars(p.org)}</p>
+      <div class="main">${main}</div>
+      <details class="more"><summary>Más</summary>${more}<p><a href="${gm}" target="_blank">Cómo llegar</a></p></details></div>`);
   });
 }
 $('search').oninput=render;
+$('menuBtn').onclick=()=>$('menu').classList.toggle('hidden');
+$('menu').onclick=()=>$('menu').classList.add('hidden');
 const planOf=id=>plans.find(x=>x.id===id);
 const myName=()=>meData.nombre+' '+(meData.apellido||'').charAt(0)+'.';
 
