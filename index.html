@@ -58,7 +58,7 @@ details.more summary{cursor:pointer;color:#666;font-size:13px}
 
 <div id="app" class="hidden">
   <div id="topbar"><input id="search" placeholder="Buscar planes"><button id="menuBtn" class="sec">⋯</button></div>
-  <div id="menu" class="hidden"><button id="gpsBtn" class="sec">📍 Mi ubicación</button><button id="outBtn" class="sec">Salir</button></div>
+  <div id="menu" class="hidden"><button id="myBtn" class="sec">Mis planes</button><button id="gpsBtn" class="sec">📍 Mi ubicación</button><button id="outBtn" class="sec">Salir</button></div>
   <div id="map"></div>
   <button id="newBtn">+</button>
 </div>
@@ -85,6 +85,11 @@ details.more summary{cursor:pointer;color:#666;font-size:13px}
   <div class="row"><b id="panelTitle" style="flex:1;align-self:center"></b><button id="panelClose" class="sec" style="width:auto">Cerrar</button></div>
   <div id="panelBody"></div>
   <div id="panelSend" class="row"><input id="panelInput" placeholder="Escribe un mensaje..."><button id="panelSendBtn" style="width:auto">Enviar</button></div>
+</div>
+
+<div id="myView" class="hidden" style="position:absolute;z-index:1003;left:50%;top:70px;transform:translateX(-50%);width:min(380px,94vw);max-height:80vh;overflow:auto;background:#fff;padding:16px;border-radius:16px;box-shadow:0 6px 30px #0004">
+  <div class="row"><b style="flex:1;align-self:center">Mis planes</b><button id="myClose" class="sec" style="width:auto">Cerrar</button></div>
+  <div id="myList"></div>
 </div>
 
 <div id="repForm" class="hidden" style="position:absolute;z-index:1003;left:50%;top:60px;transform:translateX(-50%);width:min(380px,94vw);max-height:80vh;overflow:auto;background:#fff;padding:16px;border-radius:16px;box-shadow:0 6px 30px #0004">
@@ -174,6 +179,7 @@ const names=p=>p.nombres||{};
 function stars(o){const r=ratings.filter(x=>x.org===o); if(!r.length)return '(sin valoraciones)';
   return '★ '+(r.reduce((a,x)=>a+x.s,0)/r.length).toFixed(1)+' ('+r.length+')'}
 
+const markers={};
 function render(){
   if(!layer||!me)return;
   layer.clearLayers();
@@ -197,7 +203,7 @@ function render(){
       else main=B('join',p.modo==='abierto'?'Apuntarme':'Pedir plaza');
       more=B('ask','Preguntar al organizador',1)+`<button class="sec" onclick="follow('${p.org}')">${sigue?'Siguiendo ✔':'Seguir organizador'}</button>`+B('report','Denunciar',1);
     }
-    L.marker([p.lat,p.lng],{icon:pinIcon(p.color)}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
+    markers[p.id]=L.marker([p.lat,p.lng],{icon:pinIcon(p.color)}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
       <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados'}${p.precio?' · '+esc(p.precio):''}${p.modo==='abierto'?'':' · con aprobación'}</p>
       ${p.desc?`<p>${esc(p.desc)}</p>`:''}
       <p class="tip">${esc(p.orgName)} ${stars(p.org)}</p>
@@ -206,6 +212,12 @@ function render(){
   });
 }
 $('search').oninput=render;
+$('myBtn').onclick=()=>{
+  const mine=plans.filter(p=>p.org===me||(p.apuntados||[]).includes(me)||(p.pendientes||[]).includes(me)).sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
+  $('myList').innerHTML=mine.length?mine.map(p=>`<div class="item" onclick="showPlan('${p.id}')" style="cursor:pointer"><b>${esc(p.titulo)}</b><br><span class="tip">${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${p.org===me?'Creado por mí':(p.apuntados||[]).includes(me)?'Apuntado':'Pendiente'}</span></div>`).join(''):'<p class="tip">Aún no tienes planes.</p>';
+  $('myView').classList.remove('hidden')};
+$('myClose').onclick=()=>$('myView').classList.add('hidden');
+window.showPlan=id=>{const p=planOf(id),m=markers[id]; $('myView').classList.add('hidden'); if(!p||!m)return; map.setView([p.lat,p.lng],Math.max(map.getZoom(),14)); m.openPopup()};
 $('menuBtn').onclick=()=>$('menu').classList.toggle('hidden');
 $('menu').onclick=()=>$('menu').classList.add('hidden');
 const planOf=id=>plans.find(x=>x.id===id);
