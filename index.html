@@ -70,7 +70,7 @@ header button{width:auto;padding:8px 12px;margin:0}
   <textarea id="pDesc" rows="2" placeholder="Descripción (opcional)"></textarea>
   <div style="font-size:12px;margin:4px 0 2px">Fecha y hora del plan (toca y elige la hora)</div><div class="row"><input id="pFecha" type="datetime-local"><input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)"></div>
   <div style="font-size:12px;margin:4px 0 2px">Hora de fin (opcional, vacío = sin hora de fin)</div><input id="pFin" type="datetime-local">
-  <div style="font-size:12px;margin:4px 0 2px">Color en el mapa <input id="pColor" type="color" value="#ff6b35"></div>
+  <div style="font-size:12px;margin:4px 0 2px">Color en el mapa <select id="pColor" style="width:auto;display:inline-block"><option value="#ff6b35" style="color:#ff6b35">● Naranja</option><option value="#e53935" style="color:#e53935">● Rojo</option><option value="#1e88e5" style="color:#1e88e5">● Azul</option><option value="#43a047" style="color:#43a047">● Verde</option><option value="#fdd835" style="color:#fdd835">● Amarillo</option><option value="#212121" style="color:#212121">● Negro</option><option value="#ffffff" style="color:#999">● Blanco</option></select></div>
   <input id="pPrecio" placeholder="Precio aproximado (opcional, ej. 10€)">
   <input id="pTags" placeholder="Etiquetas separadas por coma: coches, comida">
   <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
@@ -189,7 +189,7 @@ function render(){
     else btn=`<button onclick="join('${p.id}')">${p.modo==='abierto'?'Apuntarme':'Pedir plaza'}</button>`;
     const sigue=(meData.siguiendo||[]).includes(p.org);
     const gm=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
-    L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:`<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:'#ff6b35'};border:2px solid #fff;box-shadow:0 1px 5px #0006"></div>`,iconSize:[22,22],iconAnchor:[11,22],popupAnchor:[0,-22]})}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
+    L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:`<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:'#ff6b35'};border:2px solid #444;box-shadow:0 1px 5px #0006"></div>`,iconSize:[22,22],iconAnchor:[11,22],popupAnchor:[0,-22]})}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
       <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados · sin límite'}${p.precio?' · '+esc(p.precio):''}</p>
       ${p.desc?`<p>${esc(p.desc)}</p>`:''}<p class="tip">${tags.map(esc).join(' · ')}</p>
       <p class="tip">Organiza: ${esc(p.orgName)} ${stars(p.org)} · ${p.modo==='abierto'?'Abierto':'Con aprobación'}</p>
