@@ -63,6 +63,7 @@ header button{width:auto;padding:8px 12px;margin:0}
   <div id="map"></div>
 </div>
 
+<div id="pickBanner" class="hidden" style="position:absolute;z-index:1002;left:50%;top:70px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px">Toca el mapa para elegir el sitio</div>
 <div id="form" class="hidden">
   <h3 id="formTitle" style="margin-top:0">Nuevo plan</h3>
   <input id="pTitulo" placeholder="Título (ej. Merienda en el mirador)">
@@ -71,7 +72,7 @@ header button{width:auto;padding:8px 12px;margin:0}
   <input id="pPrecio" placeholder="Precio aproximado (opcional, ej. 10€)">
   <input id="pTags" placeholder="Etiquetas separadas por coma: coches, comida">
   <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
-  <div class="tip" id="pLugar">Toca el mapa para elegir el sitio.</div>
+  <div class="tip" id="pLugar">Sitio sin elegir.</div><button type="button" id="pickBtn" class="sec">Elegir sitio en el mapa</button>
   <div class="row"><button id="saveBtn">Publicar</button><button id="cancelBtn" class="sec">Cancelar</button></div>
 </div>
 
@@ -157,7 +158,7 @@ function start(){
     layer=L.layerGroup().addTo(map);
     map.on('click',e=>{ if(!pickMode)return; pickLatLng=e.latlng;
       if(pickMarker)pickMarker.setLatLng(e.latlng); else pickMarker=L.marker(e.latlng).addTo(map);
-      $('pLugar').textContent='Sitio elegido ✔'; });
+      $('pLugar').textContent='Sitio elegido ✔'; $('pickBanner').classList.add('hidden'); $('form').classList.remove('hidden'); });
     onSnapshot(collection(db,'plans'),s=>{plans=s.docs.map(d=>({id:d.id,...d.data()}));render();if(ctx&&ctx.html)drawPanel()});
     onSnapshot(collection(db,'ratings'),s=>{ratings=s.docs.map(d=>d.data());render()});
   }
@@ -234,9 +235,10 @@ $('pTitulo').value=p.titulo||''; $('pDesc').value=p.desc||''; $('pFecha').value=
 $('pLugar').textContent='Sitio actual conservado. Toca el mapa para cambiarlo.'; $('formTitle').textContent='Editar plan'; $('form').classList.remove('hidden')};
 window.delPlan=async id=>{if(!confirm('¿Eliminar este plan? No se puede deshacer.'))return; await deleteDoc(doc(db,'plans',id)); map.closePopup()};
 /* ---------- Crear plan ---------- */
-$('newBtn').onclick=()=>{editingId=null;$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Toca el mapa para elegir el sitio.';$('form').classList.remove('hidden')};
+$('newBtn').onclick=()=>{editingId=null;$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Sitio sin elegir.';$('form').classList.remove('hidden')};
+$('pickBtn').onclick=()=>{pickMode=true;$('form').classList.add('hidden');$('pickBanner').classList.remove('hidden')};
 $('cancelBtn').onclick=closeForm;
-function closeForm(){editingId=null;pickMode=false;$('form').classList.add('hidden');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}}
+function closeForm(){$('pickBanner').classList.add('hidden');editingId=null;pickMode=false;$('form').classList.add('hidden');if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}}
 $('saveBtn').onclick=async()=>{
   const t=$('pTitulo').value.trim(), f=$('pFecha').value, n=parseInt($('pPlazas').value);
   if(!t||!f||!pickLatLng){alert('Falta título, fecha o sitio en el mapa.');return}
