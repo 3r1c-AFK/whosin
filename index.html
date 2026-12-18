@@ -231,7 +231,7 @@ function render(){
       <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados'}${p.precio?' · '+esc(p.precio):''}${p.modo==='abierto'?'':' · con aprobación'}</p>
       ${p.desc?`<p>${esc(p.desc)}</p>`:''}
       <p class="tip">${esc(p.orgName)} ${stars(p.org)}</p>
-      <div class="main">${main}<button class="sec" onclick="share('${p.id}')">Compartir por WhatsApp</button></div>
+      <div class="main">${main}<button class="sec" onclick="share('${p.id}')">Compartir</button></div>
       <details class="more"><summary>Más</summary>${more}<p><a href="${gm}" target="_blank">Cómo llegar</a></p></details></div>`);
   });
 }
@@ -271,7 +271,9 @@ document.querySelectorAll('#tabbar button').forEach(b=>b.onclick=()=>showTab(b.d
 window.share=id=>{const p=planOf(id); if(!p)return;
   const url=location.origin+location.pathname+'?plan='+id;
   const txt='Plan: '+p.titulo+' · '+fmtF(p)+'. ¿Te apuntas? '+url;
-  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')};
+  if(navigator.share){navigator.share({title:p.titulo,text:'Plan: '+p.titulo+' · '+fmtF(p)+'. ¿Te apuntas?',url}).catch(()=>{});return}
+  if(navigator.clipboard){navigator.clipboard.writeText(txt).then(()=>alert('Enlace copiado. Pégalo donde quieras.')).catch(()=>prompt('Copia este enlace:',txt))}
+  else prompt('Copia este enlace:',txt)};
 let deepPlan=new URLSearchParams(location.search).get('plan');
 window.showPlan=id=>{const p=planOf(id),m=markers[id]; showTab('map'); if(!p||!m)return; map.setView([p.lat,p.lng],Math.max(map.getZoom(),14)); m.openPopup()};
 const planOf=id=>plans.find(x=>x.id===id);
