@@ -67,7 +67,7 @@ header button{width:auto;padding:8px 12px;margin:0}
   <h3 id="formTitle" style="margin-top:0">Nuevo plan</h3>
   <input id="pTitulo" placeholder="Título (ej. Merienda en el mirador)">
   <textarea id="pDesc" rows="2" placeholder="Descripción (opcional)"></textarea>
-  <div class="row"><input id="pFecha" type="datetime-local"><input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)"></div>
+  <div style="font-size:12px;margin:4px 0 2px">Fecha y hora del plan (toca y elige la hora)</div><div class="row"><input id="pFecha" type="datetime-local"><input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)"></div>
   <input id="pPrecio" placeholder="Precio aproximado (opcional, ej. 10€)">
   <input id="pTags" placeholder="Etiquetas separadas por coma: coches, comida">
   <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
@@ -240,6 +240,7 @@ function closeForm(){editingId=null;pickMode=false;$('form').classList.add('hidd
 $('saveBtn').onclick=async()=>{
   const t=$('pTitulo').value.trim(), f=$('pFecha').value, n=parseInt($('pPlazas').value);
   if(!t||!f||!pickLatLng){alert('Falta título, fecha o sitio en el mapa.');return}
+  if(!editingId&&!confirm('El plan es el '+new Date(f).toLocaleString('es-ES',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. ¿Correcto?'))return;
   const base={titulo:t,desc:$('pDesc').value.trim(),fecha:f,plazas:n>0?n:0,
     precio:$('pPrecio').value.trim(),tags:$('pTags').value.split(',').map(s=>s.trim()).filter(Boolean),
     modo:$('pModo').value,lat:pickLatLng.lat,lng:pickLatLng.lng};
