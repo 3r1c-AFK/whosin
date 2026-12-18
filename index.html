@@ -193,7 +193,7 @@ function start(){
     map.on('click',e=>{ if(!pickMode)return; pickLatLng=e.latlng;
       if(pickMarker)pickMarker.setLatLng(e.latlng); else pickMarker=L.marker(e.latlng,{icon:pinIcon($('pColor').value)}).addTo(map);
       $('pLugar').textContent='Sitio elegido ✔'; $('pickBanner').classList.add('hidden'); $('form').classList.remove('hidden'); });
-    onSnapshot(collection(db,'plans'),s=>{plans=s.docs.map(d=>({id:d.id,...d.data()}));render();setTimeout(reviewPlans,1500);if(ctx&&ctx.html)drawPanel()});
+    onSnapshot(collection(db,'plans'),s=>{plans=s.docs.map(d=>({id:d.id,...d.data()}));render();if(deepPlan&&markers[deepPlan]){const d=deepPlan;deepPlan=null;setTimeout(()=>showPlan(d),400)}setTimeout(reviewPlans,1500);if(ctx&&ctx.html)drawPanel()});
     onSnapshot(collection(db,'ratings'),s=>{ratings=s.docs.map(d=>d.data());render()});
   }
   setTimeout(()=>map.invalidateSize(),50);
@@ -231,7 +231,7 @@ function render(){
       <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados'}${p.precio?' · '+esc(p.precio):''}${p.modo==='abierto'?'':' · con aprobación'}</p>
       ${p.desc?`<p>${esc(p.desc)}</p>`:''}
       <p class="tip">${esc(p.orgName)} ${stars(p.org)}</p>
-      <div class="main">${main}</div>
+      <div class="main">${main}<button class="sec" onclick="share('${p.id}')">Compartir por WhatsApp</button></div>
       <details class="more"><summary>Más</summary>${more}<p><a href="${gm}" target="_blank">Cómo llegar</a></p></details></div>`);
   });
 }
@@ -268,6 +268,11 @@ function showTab(t){
   if(t==='my')drawMy(); if(t==='perfil')drawPerfil();
 }
 document.querySelectorAll('#tabbar button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+window.share=id=>{const p=planOf(id); if(!p)return;
+  const url=location.origin+location.pathname+'?plan='+id;
+  const txt='Plan: '+p.titulo+' · '+fmtF(p)+'. ¿Te apuntas? '+url;
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')};
+let deepPlan=new URLSearchParams(location.search).get('plan');
 window.showPlan=id=>{const p=planOf(id),m=markers[id]; showTab('map'); if(!p||!m)return; map.setView([p.lat,p.lng],Math.max(map.getZoom(),14)); m.openPopup()};
 const planOf=id=>plans.find(x=>x.id===id);
 const myName=()=>meData.nombre+' '+(meData.apellido||'').charAt(0)+'.';
