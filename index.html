@@ -32,6 +32,7 @@ button.sec{background:var(--chipbg);color:var(--ink)}
 #newBtn svg{width:28px;height:28px}
 details.more{margin-top:8px}
 details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:500}
+#form details.more summary{display:block;padding:12px 14px;border-radius:14px;background:var(--chipbg);border:1.5px dashed var(--ac);color:var(--ac);font-size:15px;font-weight:600;text-align:center}
 .page{position:absolute;z-index:1003;left:0;right:0;top:0;bottom:64px;background:var(--bg);overflow:auto;padding:20px max(16px,calc((100vw - 560px)/2))}
 .page h2{margin:6px 0 14px;font-size:26px;letter-spacing:-.5px}
 .page h3{margin:20px 0 8px;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
@@ -90,7 +91,7 @@ details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:
   <input id="pTitulo" placeholder="Título (ej. Merienda en el mirador)">
   <input id="pFecha" type="datetime-local" aria-label="Fecha y hora">
   <div class="tip" id="pLugar">Sitio sin elegir.</div><button type="button" id="pickBtn" class="sec">Elegir sitio en el mapa</button>
-  <details class="more"><summary>Más opciones</summary>
+  <details class="more"><summary>＋ Más opciones: categoría, foto, color, plazas, precio…</summary>
   <textarea id="pDesc" rows="2" placeholder="Descripción"></textarea>
   <div class="tip">Hora de fin (vacío = sin hora de fin)</div><input id="pFin" type="datetime-local">
   <input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)">
