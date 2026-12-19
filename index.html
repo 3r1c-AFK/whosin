@@ -94,7 +94,7 @@ details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:
   <textarea id="pDesc" rows="2" placeholder="Descripción"></textarea>
   <div class="tip">Hora de fin (vacío = sin hora de fin)</div><input id="pFin" type="datetime-local">
   <input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)">
-  <div class="tip">Foto del plan (opcional)</div><input id="pFoto" type="file" accept="image/*">
+  <div class="tip">Foto del plan (opcional)</div><input id="pFoto" type="file" accept="image/*"><label class="tip"><input id="pFotoDel" type="checkbox" style="width:auto"> Quitar la foto actual</label>
   <input id="pPrecio" placeholder="Precio aproximado (ej. 10€)">
   <input id="pTags" placeholder="Etiquetas: coches, comida">
   <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
@@ -110,7 +110,7 @@ details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:
 </div>
 
 <div id="pageMy" class="page hidden"><h2>Mis planes</h2><div id="myList"></div></div>
-<div id="pagePerfil" class="page hidden"><h2>Mi perfil</h2><div class="row"><input id="eNombre" placeholder="Nombre"><input id="eApellido" placeholder="Apellido"></div><div id="eUser" class="tip"></div><div class="row" style="align-items:center"><img id="eFotoImg" class="hidden" style="width:64px;height:64px;border-radius:50%;object-fit:cover"><label class="tip" style="flex:1">Foto de perfil (opcional)<input id="eFoto" type="file" accept="image/*"></label></div><textarea id="eBio" rows="3" maxlength="200" placeholder="Sobre mí: edad, qué te gusta… (lo verán los organizadores y quienes se apunten a tus planes)"></textarea><input id="eLink" placeholder="Enlace a tu red social (opcional)" autocapitalize="none"><button id="saveDatos">Guardar cambios</button>
+<div id="pagePerfil" class="page hidden"><h2>Mi perfil</h2><div class="row"><input id="eNombre" placeholder="Nombre"><input id="eApellido" placeholder="Apellido"></div><div id="eUser" class="tip"></div><div class="row" style="align-items:center"><img id="eFotoImg" class="hidden" style="width:64px;height:64px;border-radius:50%;object-fit:cover"><label class="tip" style="flex:1">Foto de perfil (opcional)<input id="eFoto" type="file" accept="image/*"></label><button id="eFotoDel" class="sec hidden" style="width:auto">Quitar foto</button></div><textarea id="eBio" rows="3" maxlength="200" placeholder="Sobre mí: edad, qué te gusta… (lo verán los organizadores y quienes se apunten a tus planes)"></textarea><input id="eLink" placeholder="Enlace a tu red social (opcional)" autocapitalize="none"><button id="saveDatos">Guardar cambios</button>
   <h3>Apariencia</h3><div id="themeChips"></div>
   <h3>Mis intereses</h3><div id="intChips"></div>
   <h3>Planes para ti</h3><div id="sugList"></div>
@@ -291,7 +291,8 @@ let planFoto=null;
 $('pFoto').onchange=async e=>{const f=e.target.files[0]; planFoto=f?await imgData(f,640,.7):null};
 $('eFoto').onchange=async e=>{const f=e.target.files[0]; if(!f)return; const d=await imgData(f,160,.75); if(!d){alert('No se pudo leer la foto.');return}
   try{await updateDoc(doc(db,'users',me),{foto:d}); meData.foto=d; drawFoto()}catch(err){alert('No se pudo guardar la foto.')}};
-function drawFoto(){const i=$('eFotoImg'); if(meData&&meData.foto){i.src=meData.foto;i.classList.remove('hidden')}else i.classList.add('hidden')}
+function drawFoto(){const i=$('eFotoImg'),d=$('eFotoDel'); if(meData&&meData.foto){i.src=meData.foto;i.classList.remove('hidden');d.classList.remove('hidden')}else{i.classList.add('hidden');d.classList.add('hidden')}}
+$('eFotoDel').onclick=async()=>{try{await updateDoc(doc(db,'users',me),{foto:''}); meData.foto=''; $('eFoto').value=''; drawFoto()}catch(e){alert('No se pudo quitar la foto.')}};
 const cleanLink=v=>{v=(v||'').trim(); if(!v)return ''; if(!/^https?:\/\//i.test(v))v='https://'+v; try{const u=new URL(v); return u.protocol.startsWith('http')?u.href.slice(0,300):''}catch(e){return ''}};
 ['eNombre','eApellido','eBio','eLink'].forEach(i=>$(i).addEventListener('input',()=>{window.perfilDirty=true}));
 $('saveDatos').onclick=async()=>{const n=$('eNombre').value.trim(),a=$('eApellido').value.trim(); if(!n||!a){alert('Falta nombre o apellido.');return}
@@ -354,7 +355,7 @@ $('pTitulo').value=p.titulo||''; $('pDesc').value=p.desc||''; $('pFecha').value=
 $('pLugar').textContent='Sitio actual conservado. Toca el mapa para cambiarlo.'; $('formTitle').textContent='Editar plan'; $('form').classList.remove('hidden')};
 window.delPlan=async id=>{if(!confirm('¿Eliminar este plan? No se puede deshacer.'))return; await deleteDoc(doc(db,'plans',id)); map.closePopup()};
 /* ---------- Crear plan ---------- */
-$('newBtn').onclick=()=>{editingId=null;planFoto=null;$('pFoto').value='';$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');$('pColor').value='#5b5bf0';if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Sitio sin elegir.';$('form').classList.remove('hidden')};
+$('newBtn').onclick=()=>{editingId=null;planFoto=null;$('pFoto').value='';$('pFotoDel').checked=false;$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');$('pColor').value='#5b5bf0';if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Sitio sin elegir.';$('form').classList.remove('hidden')};
 $('pickBtn').onclick=()=>{pickMode=true;$('form').classList.add('hidden');$('pickBanner').classList.remove('hidden')};
 $('cancelBtn').onclick=closeForm;
 const pinIcon=(c,n)=>L.divIcon({className:'',html:`<div style="width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:${/^#[0-9a-f]{6}$/i.test(c||'')?c:'#5b5bf0'};border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35)"><div style="width:8px;height:8px;border-radius:50%;background:var(--card);margin:8px"></div></div>${n>1?`<div style="position:absolute;top:-8px;right:-10px;min-width:20px;height:20px;border-radius:10px;background:#111;color:#fff;font:700 12px/20px Inter,sans-serif;text-align:center;border:2px solid #fff;padding:0 3px">${n}</div>`:''}`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-30]});
@@ -378,9 +379,9 @@ $('saveBtn').onclick=async()=>{
   const base={titulo:t,desc:$('pDesc').value.trim(),fecha:f,plazas:n>0?n:0,
     precio:$('pPrecio').value.trim(),tags:$('pTags').value.split(',').map(s=>s.trim()).filter(Boolean),
     fin:$('pFin').value,color:$('pColor').value,modo:$('pModo').value,lat:pickLatLng.lat,lng:pickLatLng.lng};
-  if(planFoto)base.foto=planFoto;
+  if(planFoto)base.foto=planFoto; else if($('pFotoDel').checked)base.foto='';
   if(editingId)await updateDoc(doc(db,'plans',editingId),base); else await addDoc(collection(db,'plans'),{...base,org:me,orgName:myName(),apuntados:[],pendientes:[],nombres:{},bloqueados:meData.bloqueados||[],ts:Date.now()});
-  ['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');planFoto=null;$('pFoto').value='';
+  ['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');planFoto=null;$('pFoto').value='';$('pFotoDel').checked=false;
   closeForm();
 };
 $('gpsBtn').onclick=()=>{
