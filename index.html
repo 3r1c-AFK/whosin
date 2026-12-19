@@ -96,6 +96,7 @@ details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:
   <input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)">
   <div class="tip">Foto del plan (opcional)</div><input id="pFoto" type="file" accept="image/*"><label class="tip"><input id="pFotoDel" type="checkbox" style="width:auto"> Quitar la foto actual</label>
   <input id="pPrecio" placeholder="Precio aproximado (ej. 10€)">
+  <select id="pCat"><option value="">Categoría (opcional)</option></select>
   <input id="pTags" placeholder="Etiquetas: coches, comida">
   <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
   <div class="tip" style="margin-top:6px">Color <select id="pColor" style="width:auto;display:inline-block"><option value="#5b5bf0" style="color:#5b5bf0">● Índigo</option><option value="#ff6b35" style="color:#ff6b35">● Naranja</option><option value="#e53935" style="color:#e53935">● Rojo</option><option value="#1e88e5" style="color:#1e88e5">● Azul</option><option value="#43a047" style="color:#43a047">● Verde</option><option value="#fdd835" style="color:#fdd835">● Amarillo</option><option value="#212121" style="color:#212121">● Negro</option><option value="#ffffff" style="color:#999">● Blanco</option></select></div>
@@ -217,10 +218,12 @@ function start(){
   setTimeout(()=>map.invalidateSize(),50);
 }
 const names=p=>p.nombres||{};
-function stars(o){const r=ratings.filter(x=>x.org===o); if(!r.length)return '(sin valoraciones)';
+function stars(o){const r=ratings.filter(x=>x.org===o&&x.tipo!=='asist'); if(!r.length)return '(sin valoraciones)';
   return '★ '+(r.reduce((a,x)=>a+x.s,0)/r.length).toFixed(1)+' ('+r.length+')'}
 
-const markers={}; let dfilter='';
+const CATS={comida:'🍽️',coches:'🚗',playa:'🏖️',senderismo:'🥾',deporte:'⚽',música:'🎵',fiesta:'🎉',juegos:'🎮',cultura:'🎭',mascotas:'🐾'};
+const markers={};
+(()=>{const sel=document.getElementById('pCat'); if(sel)Object.keys(CATS).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=CATS[k]+' '+k;sel.appendChild(o)})})(); let dfilter='';
 function dayOk(p){if(!dfilter)return true; const d=new Date(p.fecha),n=new Date(),a=new Date(n.getFullYear(),n.getMonth(),n.getDate()),k=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-a)/864e5);
   if(dfilter==='hoy')return k===0; if(dfilter==='man')return k===1; const w=d.getDay(); return k>=0&&k<=7&&(w===0||w===6||(w===5&&d.getHours()>=18))}
 document.querySelectorAll('#fbar .chip').forEach(b=>b.onclick=()=>{dfilter=b.dataset.f; document.querySelectorAll('#fbar .chip').forEach(x=>x.classList.toggle('on',x===b)); render()});
@@ -244,12 +247,12 @@ function render(){
     if(mio){main=B('manage',`Gestionar${pe.length?' ('+pe.length+')':''}`)+B('chat','Chat',1); more=B('editPlan','Editar',1)+B('delPlan','Eliminar',1)}
     else{
       if(yo)main=B('leave','Apuntado ✔ (salir)')+B('chat','Chat',1)+(past?B('rate','Valorar',1):'');
-      else if(pend)main='<i>Pendiente de aprobación</i>';
-      else if(lleno)main='<i>Completo</i>';
+      else if(pend)main=(p.modo==='abierto'?'<i>En lista de espera</i>':'<i>Pendiente de aprobación</i>')+B('leave','Salir',1);
+      else if(lleno)main=p.modo==='abierto'?B('join','Lista de espera'):'<i>Completo</i>';
       else main=B('join',p.modo==='abierto'?'Apuntarme':'Pedir plaza');
       more=`<button class="sec" onclick="viewProfile('${p.org}')">Ver perfil del organizador</button>`+B('ask','Preguntar al organizador',1)+`<button class="sec" onclick="follow('${p.org}')">${sigue?'Siguiendo ✔':'Seguir organizador'}</button>`+B('report','Denunciar',1);
     }
-    vis.push({p,html:`<div class="card">${/^data:image\/jpeg;base64,/.test(p.foto||'')?`<img src="${p.foto}" style="width:100%;max-height:150px;object-fit:cover;border-radius:12px;margin-bottom:8px">`:''}<h3>${esc(p.titulo)}</h3>
+    vis.push({p,html:`<div class="card">${/^data:image\/jpeg;base64,/.test(p.foto||'')?`<img src="${p.foto}" style="width:100%;max-height:150px;object-fit:cover;border-radius:12px;margin-bottom:8px">`:''}<h3>${CATS[p.cat]?CATS[p.cat]+' ':''}${esc(p.titulo)}</h3>
       <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados'}${p.precio?' · '+esc(p.precio):''}${p.modo==='abierto'?'':' · con aprobación'}</p>
       ${p.desc?`<p>${esc(p.desc)}</p>`:''}
       <p class="tip"><a href="#" onclick="viewProfile('${p.org}');return false" style="color:var(--ac);font-weight:600">${esc(p.orgName)}</a> ${stars(p.org)}</p>
@@ -259,7 +262,7 @@ function render(){
   const groups={}; vis.forEach(v=>{const z=map.getZoom(),pt=map.project([v.p.lat,v.p.lng],z),k=Math.floor(pt.x/40)+','+Math.floor(pt.y/40); (groups[k]=groups[k]||[]).push(v)});
   Object.values(groups).forEach(g=>{
     const opt={maxHeight:300,autoPanPaddingTopLeft:[10,80],autoPanPaddingBottomRight:[10,80]}, f0=g[0].p;
-    if(g.length===1){markers[f0.id]=L.marker([f0.lat,f0.lng],{icon:pinIcon(f0.color)}).addTo(layer).bindPopup(g[0].html,opt); delete grpOf[f0.id]; return}
+    if(g.length===1){markers[f0.id]=L.marker([f0.lat,f0.lng],{icon:pinIcon(f0.color,0,CATS[f0.cat])}).addTo(layer).bindPopup(g[0].html,opt); delete grpOf[f0.id]; return}
     g.sort((a,b)=>new Date(a.p.fecha)-new Date(b.p.fecha));
     const list=`<div class="card"><h3>${g.length} planes aquí</h3>`+g.map(v=>`<div class="item" style="cursor:pointer" onclick="openInGroup('${v.p.id}')"><b>${esc(v.p.titulo)}</b><br><span class="tip">${fmtF(v.p)}</span></div>`).join('')+`</div>`;
     const m=L.marker([f0.lat,f0.lng],{icon:pinIcon(f0.color,g.length)}).addTo(layer).bindPopup(list,opt);
@@ -325,13 +328,17 @@ const myName=()=>meData.nombre+' '+(meData.apellido||'').charAt(0)+'.';
 
 window.join=async id=>{const p=planOf(id); if(!p)return;
   if((p.bloqueados||[]).includes(me)){alert('No puedes apuntarte a este plan.');return}
-  const campo=p.modo==='abierto'?'apuntados':'pendientes';
+  const llenoP=p.plazas>0&&(p.apuntados||[]).length>=p.plazas;
+  if(llenoP&&p.modo==='abierto'&&!confirm('El plan está completo. ¿Apuntarte a la lista de espera? Entrarás solo si se libera una plaza.'))return;
+  const campo=p.modo==='abierto'&&!llenoP?'apuntados':'pendientes';
   const m=parseInt(prompt('¿Cuántos minutos antes quieres el recordatorio?','60'));
   await updateDoc(doc(db,'plans',id),{[campo]:arrayUnion(me),['nombres.'+me]:myName()});
   if(m>0){rem.push({id,user:me,at:new Date(p.fecha).getTime()-m*60000});localStorage.setItem('wi_rem',JSON.stringify(rem));
     if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}
   map.closePopup()};
-window.leave=async id=>{await updateDoc(doc(db,'plans',id),{apuntados:arrayRemove(me)});map.closePopup()};
+window.leave=async id=>{const p=planOf(id); await updateDoc(doc(db,'plans',id),{apuntados:arrayRemove(me),pendientes:arrayRemove(me)});
+  if(p&&p.modo==='abierto'&&p.plazas>0&&(p.apuntados||[]).includes(me)){const nx=(p.pendientes||[]).find(u=>u!==me&&!(p.bloqueados||[]).includes(u)); if(nx)try{await updateDoc(doc(db,'plans',id),{pendientes:arrayRemove(nx),apuntados:arrayUnion(nx)})}catch(e){}}
+  map.closePopup()};
 window.follow=async o=>{const ref=doc(db,'users',me), s=(meData.siguiendo||[]).includes(o);
   await updateDoc(ref,{siguiendo:s?arrayRemove(o):arrayUnion(o)});
   meData.siguiendo=s?meData.siguiendo.filter(x=>x!==o):[...(meData.siguiendo||[]),o]; map.closePopup(); render()};
@@ -353,14 +360,14 @@ $('repSend').onclick=async()=>{
 window.editPlan=id=>{const p=planOf(id); if(!p)return; map.closePopup();
 editingId=id; pickMode=true; pickLatLng=L.latLng(p.lat,p.lng);
 if(pickMarker)map.removeLayer(pickMarker); pickMarker=L.marker(pickLatLng,{icon:pinIcon($('pColor').value)}).addTo(map);
-$('pTitulo').value=p.titulo||''; $('pDesc').value=p.desc||''; $('pFecha').value=p.fecha||''; $('pFin').value=p.fin||''; $('pColor').value=p.color||'#5b5bf0';$('pColor').onchange&&$('pColor').onchange(); $('pPlazas').value=p.plazas>0?p.plazas:''; $('pPrecio').value=p.precio||''; $('pTags').value=(p.tags||[]).join(', '); $('pModo').value=p.modo||'abierto';
+$('pCat').value=p.cat||''; $('pTitulo').value=p.titulo||''; $('pDesc').value=p.desc||''; $('pFecha').value=p.fecha||''; $('pFin').value=p.fin||''; $('pColor').value=p.color||'#5b5bf0';$('pColor').onchange&&$('pColor').onchange(); $('pPlazas').value=p.plazas>0?p.plazas:''; $('pPrecio').value=p.precio||''; $('pTags').value=(p.tags||[]).join(', '); $('pModo').value=p.modo||'abierto';
 $('pLugar').textContent='Sitio actual conservado. Toca el mapa para cambiarlo.'; $('formTitle').textContent='Editar plan'; $('form').classList.remove('hidden')};
 window.delPlan=async id=>{if(!confirm('¿Eliminar este plan? No se puede deshacer.'))return; await deleteDoc(doc(db,'plans',id)); map.closePopup()};
 /* ---------- Crear plan ---------- */
-$('newBtn').onclick=()=>{editingId=null;planFoto=null;$('pFoto').value='';$('pFotoDel').checked=false;$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');$('pColor').value='#5b5bf0';if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Sitio sin elegir.';$('form').classList.remove('hidden')};
+$('newBtn').onclick=()=>{editingId=null;$('pCat').value='';planFoto=null;$('pFoto').value='';$('pFotoDel').checked=false;$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');$('pColor').value='#5b5bf0';if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Sitio sin elegir.';$('form').classList.remove('hidden')};
 $('pickBtn').onclick=()=>{pickMode=true;$('form').classList.add('hidden');$('pickBanner').classList.remove('hidden')};
 $('cancelBtn').onclick=closeForm;
-const pinIcon=(c,n)=>L.divIcon({className:'',html:`<div style="width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:${/^#[0-9a-f]{6}$/i.test(c||'')?c:'#5b5bf0'};border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35)"><div style="width:8px;height:8px;border-radius:50%;background:var(--card);margin:8px"></div></div>${n>1?`<div style="position:absolute;top:-8px;right:-10px;min-width:20px;height:20px;border-radius:10px;background:#111;color:#fff;font:700 12px/20px Inter,sans-serif;text-align:center;border:2px solid #fff;padding:0 3px">${n}</div>`:''}`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-30]});
+const pinIcon=(c,n,e)=>L.divIcon({className:'',html:`<div style="width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:${/^#[0-9a-f]{6}$/i.test(c||'')?c:'#5b5bf0'};border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35)">${e?`<div style="width:24px;height:24px;line-height:24px;text-align:center;font-size:13px;transform:rotate(45deg)">${e}</div>`:`<div style="width:8px;height:8px;border-radius:50%;background:var(--card);margin:8px"></div>`}</div>${n>1?`<div style="position:absolute;top:-8px;right:-10px;min-width:20px;height:20px;border-radius:10px;background:#111;color:#fff;font:700 12px/20px Inter,sans-serif;text-align:center;border:2px solid #fff;padding:0 3px">${n}</div>`:''}`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-30]});
 $('pColor').onchange=()=>{if(pickMarker)pickMarker.setIcon(pinIcon($('pColor').value))};
 let reviewing=false;
 async function reviewPlans(){
@@ -381,7 +388,7 @@ $('saveBtn').onclick=async()=>{
   const base={titulo:t,desc:$('pDesc').value.trim(),fecha:f,plazas:n>0?n:0,
     precio:$('pPrecio').value.trim(),tags:$('pTags').value.split(',').map(s=>s.trim()).filter(Boolean),
     fin:$('pFin').value,color:$('pColor').value,modo:$('pModo').value,lat:pickLatLng.lat,lng:pickLatLng.lng};
-  if(planFoto)base.foto=planFoto; else if($('pFotoDel').checked)base.foto='';
+  base.cat=$('pCat').value; if(planFoto)base.foto=planFoto; else if($('pFotoDel').checked)base.foto='';
   if(editingId)await updateDoc(doc(db,'plans',editingId),base); else await addDoc(collection(db,'plans'),{...base,org:me,orgName:myName(),apuntados:[],pendientes:[],nombres:{},bloqueados:meData.bloqueados||[],ts:Date.now()});
   ['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');planFoto=null;$('pFoto').value='';$('pFotoDel').checked=false;
   closeForm();
@@ -430,13 +437,15 @@ window.manage=async id=>{const p0=planOf(id); if(!p0)return;
     const p=planOf(id)||p0, nm=names(p);
     const pe=(p.pendientes||[]).map(u=>`<div class="item">${esc(nm[u]||'Usuario')} <button class="sec" onclick="viewProfile('${u}')">Ver perfil</button><button onclick="decide('${id}','${u}',true)">Aceptar</button><button class="sec" onclick="decide('${id}','${u}',false)">Rechazar</button></div>`).join('')||'<p class="tip">Sin solicitudes pendientes.</p>';
     const th=Object.keys(askers).map(u=>`<div class="item">${esc(askers[u])} <button class="sec" onclick="openThread('${id}','${u}')">Ver mensajes</button><button class="sec" onclick="block('${u}')">${(meData.bloqueados||[]).includes(u)?'Bloqueado':'Bloquear'}</button></div>`).join('')||'<p class="tip">Nadie te ha escrito.</p>';
-    const ap=(p.apuntados||[]).map(u=>`<div class="item">${esc(nm[u]||'Usuario')} <button class="sec" onclick="viewProfile('${u}')">Ver perfil</button><button class="sec" onclick="block('${u}')">Bloquear</button></div>`).join('')||'<p class="tip">Nadie apuntado todavía.</p>';
+    const ap=(p.apuntados||[]).map(u=>`<div class="item">${esc(nm[u]||'Usuario')} <button class="sec" onclick="viewProfile('${u}')">Ver perfil</button>${new Date(p.fecha)<Date.now()?`<button class="sec" onclick="rateAtt('${id}','${u}')">Valorar</button>`:''}<button class="sec" onclick="block('${u}')">Bloquear</button></div>`).join('')||'<p class="tip">Nadie apuntado todavía.</p>';
     return `<b>Solicitudes</b>${pe}<b>Apuntados</b>${ap}<b>Mensajes recibidos</b>${th}`}})};
 window.viewProfile=async u=>{try{const d=await getDoc(doc(db,'users',u)); const x=d.data()||{};
   const link=cleanLink(x.enlace);
-  $('profBody').innerHTML=`${/^data:image\/jpeg;base64,/.test(x.foto||'')?`<img src="${x.foto}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;margin-bottom:8px">`:''}<h3 style="margin:0 0 4px">${esc(x.nombre||'Usuario')} ${esc((x.apellido||'').charAt(0))}.</h3><p>${esc(x.bio||'Sin descripción.')}</p>${(x.intereses||[]).length?`<p class="tip">Intereses: ${x.intereses.map(esc).join(', ')}</p>`:''}${link?`<p><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver su red social</a></p>`:''}`;
+  $('profBody').innerHTML=`${/^data:image\/jpeg;base64,/.test(x.foto||'')?`<img src="${x.foto}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;margin-bottom:8px">`:''}<h3 style="margin:0 0 4px">${esc(x.nombre||'Usuario')} ${esc((x.apellido||'').charAt(0))}.</h3><p>${esc(x.bio||'Sin descripción.')}</p>${(x.intereses||[]).length?`<p class="tip">Intereses: ${x.intereses.map(esc).join(', ')}</p>`:''}${(()=>{const r=ratings.filter(y=>y.org===u&&y.tipo==='asist'); return r.length?`<p class="tip">Como asistente: ★ ${(r.reduce((a,y)=>a+y.s,0)/r.length).toFixed(1)} (${r.length})</p>`:''})()}${link?`<p><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver su red social</a></p>`:''}`;
   $('profView').classList.remove('hidden')}catch(e){alert('No se pudo cargar el perfil.')}};
 $('profClose').onclick=()=>$('profView').classList.add('hidden');
+window.rateAtt=async(id,u)=>{const s=parseInt(prompt('Puntúa a este asistente del 1 al 5')); if(!(s>=1&&s<=5))return;
+  try{await setDoc(doc(db,'ratings',id+'_a_'+u),{org:u,by:me,plan:id,s,tipo:'asist'}); alert('Valorado.')}catch(e){alert('No se pudo valorar.')}};
 window.decide=async(id,u,ok)=>{const p=planOf(id); if(!p)return;
   const up={pendientes:arrayRemove(u)};
   if(ok&&(!(p.plazas>0)||(p.apuntados||[]).length<p.plazas))up.apuntados=arrayUnion(u);
