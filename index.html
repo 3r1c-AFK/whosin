@@ -203,6 +203,8 @@ function start(){
   if(!started){
     started=true;
     map=L.map('map',{zoomControl:false}).setView([28.68,-17.85],10);
+    map.on('zoomend',()=>{if(map._popup&&map._popup.isOpen())needRender=true; else render()});
+    map.on('popupclose',()=>{if(needRender){needRender=false; setTimeout(render,0)}});
     L.control.zoom({position:'bottomleft'}).addTo(map);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
     layer=L.layerGroup().addTo(map);
@@ -254,7 +256,7 @@ function render(){
       <div class="main">${main}<button class="sec" onclick="share('${p.id}')">Compartir</button></div>
       <details class="more"><summary>Más</summary>${more}<p><a href="${gm}" target="_blank">Cómo llegar</a></p></details></div>`});
   });
-  const groups={}; vis.forEach(v=>{const k=Math.round(v.p.lat*5000)+','+Math.round(v.p.lng*5000); (groups[k]=groups[k]||[]).push(v)});
+  const groups={}; vis.forEach(v=>{const z=map.getZoom(),pt=map.project([v.p.lat,v.p.lng],z),k=Math.floor(pt.x/40)+','+Math.floor(pt.y/40); (groups[k]=groups[k]||[]).push(v)});
   Object.values(groups).forEach(g=>{
     const opt={maxHeight:300,autoPanPaddingTopLeft:[10,80],autoPanPaddingBottomRight:[10,80]}, f0=g[0].p;
     if(g.length===1){markers[f0.id]=L.marker([f0.lat,f0.lng],{icon:pinIcon(f0.color)}).addTo(layer).bindPopup(g[0].html,opt); delete grpOf[f0.id]; return}
@@ -264,7 +266,7 @@ function render(){
     const grp={m,list,cards:{}}; g.forEach(v=>{grp.cards[v.p.id]=v.html; markers[v.p.id]=m; grpOf[v.p.id]=grp});
   });
 }
-const grpOf={};
+const grpOf={}; let needRender=false;
 window.openInGroup=id=>{const g=grpOf[id]; if(!g)return; g.m.setPopupContent(g.cards[id].replace('<div class="card">','<div class="card"><a href="#" onclick="backGroup(\''+id+'\');return false" style="font-size:13px">‹ Volver a la lista</a>')); };
 window.backGroup=id=>{const g=grpOf[id]; if(g)g.m.setPopupContent(g.list)};
 $('search').oninput=render;
