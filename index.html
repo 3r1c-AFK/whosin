@@ -79,6 +79,7 @@ details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:
 
 <div id="app" class="hidden">
   <div id="topbar"><input id="search" placeholder="Buscar planes"><button id="gpsBtn" class="sec" aria-label="Mi ubicación"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button></div>
+  <div id="fbar" style="position:absolute;z-index:1000;top:66px;left:12px;display:flex;gap:6px"><button class="chip on" data-f="">Todos</button><button class="chip" data-f="hoy">Hoy</button><button class="chip" data-f="man">Mañana</button><button class="chip" data-f="fin">Fin de semana</button></div>
   <div id="map"></div>
   <button id="newBtn" aria-label="Crear plan"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 </div>
@@ -93,6 +94,7 @@ details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:
   <textarea id="pDesc" rows="2" placeholder="Descripción"></textarea>
   <div class="tip">Hora de fin (vacío = sin hora de fin)</div><input id="pFin" type="datetime-local">
   <input id="pPlazas" type="number" min="1" placeholder="Plazas (vacío = sin límite)">
+  <div class="tip">Foto del plan (opcional)</div><input id="pFoto" type="file" accept="image/*">
   <input id="pPrecio" placeholder="Precio aproximado (ej. 10€)">
   <input id="pTags" placeholder="Etiquetas: coches, comida">
   <select id="pModo"><option value="abierto">Abierto: se apunta quien quiera</option><option value="aprobacion">Con aprobación: tú aceptas</option></select>
@@ -108,13 +110,21 @@ details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:
 </div>
 
 <div id="pageMy" class="page hidden"><h2>Mis planes</h2><div id="myList"></div></div>
-<div id="pagePerfil" class="page hidden"><h2>Mi perfil</h2><div class="row"><input id="eNombre" placeholder="Nombre"><input id="eApellido" placeholder="Apellido"></div><div id="eUser" class="tip"></div><textarea id="eBio" rows="3" maxlength="200" placeholder="Sobre mí: edad, qué te gusta… (lo verán los organizadores y quienes se apunten a tus planes)"></textarea><input id="eLink" placeholder="Enlace a tu red social (opcional)" autocapitalize="none"><button id="saveDatos">Guardar cambios</button>
+<div id="pagePerfil" class="page hidden"><h2>Mi perfil</h2><div class="row"><input id="eNombre" placeholder="Nombre"><input id="eApellido" placeholder="Apellido"></div><div id="eUser" class="tip"></div><div class="row" style="align-items:center"><img id="eFotoImg" class="hidden" style="width:64px;height:64px;border-radius:50%;object-fit:cover"><label class="tip" style="flex:1">Foto de perfil (opcional)<input id="eFoto" type="file" accept="image/*"></label></div><textarea id="eBio" rows="3" maxlength="200" placeholder="Sobre mí: edad, qué te gusta… (lo verán los organizadores y quienes se apunten a tus planes)"></textarea><input id="eLink" placeholder="Enlace a tu red social (opcional)" autocapitalize="none"><button id="saveDatos">Guardar cambios</button>
   <h3>Apariencia</h3><div id="themeChips"></div>
   <h3>Mis intereses</h3><div id="intChips"></div>
   <h3>Planes para ti</h3><div id="sugList"></div>
-  <button id="outBtn" class="sec" style="margin-top:16px">Cerrar sesión</button></div>
+  <button id="privBtn" class="sec" style="margin-top:16px">Privacidad</button> <button id="outBtn" class="sec" style="margin-top:16px">Cerrar sesión</button></div>
 <div id="tabbar" class="hidden"><button data-tab="my"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Mis planes</button><button data-tab="map" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Mapa</button><button data-tab="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Perfil</button></div>
 
+<div id="privView" class="hidden" style="position:absolute;z-index:1006;left:50%;top:60px;transform:translateX(-50%);width:min(440px,94vw);max-height:80vh;overflow:auto;background:var(--card);color:var(--ink);padding:20px;border-radius:22px;box-shadow:var(--sh)"><h3 style="margin:0 0 8px">Privacidad</h3>
+<p><b>Qué datos guardamos:</b> nombre, apellido, nombre de usuario, y lo que tú decidas añadir (descripción, intereses, enlace a una red social, foto). También los planes que creas, tus mensajes en los chats y valoraciones.</p>
+<p><b>Ubicación:</b> solo se usa si pulsas el botón de ubicación, para centrar el mapa. No guardamos tu dirección.</p>
+<p><b>Quién lo ve:</b> los demás usuarios registrados ven tu nombre, la inicial del apellido y lo que pongas en tu perfil. Tu contraseña no la vemos nunca.</p>
+<p><b>Dónde se guardan:</b> en servidores de Google (Firebase) en Europa. No usamos publicidad ni rastreo. En tu dispositivo solo guardamos el tema (claro/oscuro) y los recordatorios de tus planes.</p>
+<p><b>Tus derechos:</b> puedes editar o borrar tus datos y tus planes desde la app, y pedir la eliminación de tu cuenta.</p>
+<button id="privClose" class="sec">Cerrar</button></div>
+<div id="cookieBar" class="hidden" style="position:fixed;z-index:1100;left:12px;right:12px;bottom:76px;max-width:520px;margin:auto;background:var(--card);color:var(--ink);padding:14px 16px;border-radius:18px;box-shadow:var(--sh);font-size:14px">Solo usamos almacenamiento técnico necesario (sesión, tema), sin publicidad ni rastreo. <a href="#" id="privLink2" style="color:var(--ac)">Más info</a> <button id="cookieOk" style="margin-top:8px;width:100%">Entendido</button></div>
 <div id="profView" class="hidden" style="position:absolute;z-index:1005;left:50%;top:90px;transform:translateX(-50%);width:min(380px,92vw);background:var(--card);padding:20px;border-radius:22px;box-shadow:var(--sh)"><div id="profBody"></div><button id="profClose" class="sec">Cerrar</button></div>
 
 <div id="repForm" class="hidden" style="position:absolute;z-index:1003;left:50%;top:60px;transform:translateX(-50%);width:min(380px,94vw);max-height:80vh;overflow:auto;background:var(--card);padding:16px;border-radius:16px;box-shadow:0 6px 30px #0004">
@@ -172,6 +182,10 @@ $('authBtn').onclick=async()=>{
   }
 };
 $('outBtn').onclick=()=>signOut(auth);
+const openPriv=()=>$('privView').classList.remove('hidden');
+$('privBtn').onclick=openPriv; $('privLink2').onclick=e=>{e.preventDefault();openPriv()}; $('privClose').onclick=()=>$('privView').classList.add('hidden');
+try{if(!localStorage.getItem('wi_priv'))$('cookieBar').classList.remove('hidden')}catch(e){$('cookieBar').classList.remove('hidden')}
+$('cookieOk').onclick=()=>{$('cookieBar').classList.add('hidden');try{localStorage.setItem('wi_priv','1')}catch(e){}};
 $('showPass').onchange=e=>{$('rPass').type=e.target.checked?'text':'password'};
 
 onAuthStateChanged(auth,async user=>{
@@ -204,16 +218,20 @@ const names=p=>p.nombres||{};
 function stars(o){const r=ratings.filter(x=>x.org===o); if(!r.length)return '(sin valoraciones)';
   return '★ '+(r.reduce((a,x)=>a+x.s,0)/r.length).toFixed(1)+' ('+r.length+')'}
 
-const markers={};
+const markers={}; let dfilter='';
+function dayOk(p){if(!dfilter)return true; const d=new Date(p.fecha),n=new Date(),a=new Date(n.getFullYear(),n.getMonth(),n.getDate()),k=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-a)/864e5);
+  if(dfilter==='hoy')return k===0; if(dfilter==='man')return k===1; const w=d.getDay(); return k>=0&&k<=7&&(w===0||w===6||(w===5&&d.getHours()>=18))}
+document.querySelectorAll('#fbar .chip').forEach(b=>b.onclick=()=>{dfilter=b.dataset.f; document.querySelectorAll('#fbar .chip').forEach(x=>x.classList.toggle('on',x===b)); render()});
 function render(){
   if(!layer||!me)return;
   if(!$('pageMy').classList.contains('hidden'))drawMy(); if(!$('pagePerfil').classList.contains('hidden'))drawPerfil();
-  layer.clearLayers();
+  layer.clearLayers(); const vis=[];
   const q=$('search').value.trim().toLowerCase(), now=Date.now();
   plans.forEach(p=>{
     const tags=p.tags||[], ap=p.apuntados||[], pe=p.pendientes||[];
     const hay=((p.titulo||'')+' '+(p.desc||'')+' '+tags.join(' ')).toLowerCase();
     if(q&&!hay.includes(q))return;
+    if(!dayOk(p))return;
     const t=new Date(p.fecha).getTime(), past=t<now;
     const yo=ap.includes(me), pend=pe.includes(me), mio=p.org===me, lleno=p.plazas>0&&ap.length>=p.plazas;
     const f=new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -229,14 +247,26 @@ function render(){
       else main=B('join',p.modo==='abierto'?'Apuntarme':'Pedir plaza');
       more=`<button class="sec" onclick="viewProfile('${p.org}')">Ver perfil del organizador</button>`+B('ask','Preguntar al organizador',1)+`<button class="sec" onclick="follow('${p.org}')">${sigue?'Siguiendo ✔':'Seguir organizador'}</button>`+B('report','Denunciar',1);
     }
-    markers[p.id]=L.marker([p.lat,p.lng],{icon:pinIcon(p.color)}).addTo(layer).bindPopup(`<div class="card"><h3>${esc(p.titulo)}</h3>
+    vis.push({p,html:`<div class="card">${/^data:image\/jpeg;base64,/.test(p.foto||'')?`<img src="${p.foto}" style="width:100%;max-height:150px;object-fit:cover;border-radius:12px;margin-bottom:8px">`:''}<h3>${esc(p.titulo)}</h3>
       <p>${f}</p><p>${p.plazas>0?ap.length+'/'+p.plazas+' plazas':ap.length+' apuntados'}${p.precio?' · '+esc(p.precio):''}${p.modo==='abierto'?'':' · con aprobación'}</p>
       ${p.desc?`<p>${esc(p.desc)}</p>`:''}
       <p class="tip"><a href="#" onclick="viewProfile('${p.org}');return false" style="color:var(--ac);font-weight:600">${esc(p.orgName)}</a> ${stars(p.org)}</p>
       <div class="main">${main}<button class="sec" onclick="share('${p.id}')">Compartir</button></div>
-      <details class="more"><summary>Más</summary>${more}<p><a href="${gm}" target="_blank">Cómo llegar</a></p></details></div>`,{maxHeight:300,autoPanPaddingTopLeft:[10,80],autoPanPaddingBottomRight:[10,80]});
+      <details class="more"><summary>Más</summary>${more}<p><a href="${gm}" target="_blank">Cómo llegar</a></p></details></div>`});
+  });
+  const groups={}; vis.forEach(v=>{const k=Math.round(v.p.lat*5000)+','+Math.round(v.p.lng*5000); (groups[k]=groups[k]||[]).push(v)});
+  Object.values(groups).forEach(g=>{
+    const opt={maxHeight:300,autoPanPaddingTopLeft:[10,80],autoPanPaddingBottomRight:[10,80]}, f0=g[0].p;
+    if(g.length===1){markers[f0.id]=L.marker([f0.lat,f0.lng],{icon:pinIcon(f0.color)}).addTo(layer).bindPopup(g[0].html,opt); delete grpOf[f0.id]; return}
+    g.sort((a,b)=>new Date(a.p.fecha)-new Date(b.p.fecha));
+    const list=`<div class="card"><h3>${g.length} planes aquí</h3>`+g.map(v=>`<div class="item" style="cursor:pointer" onclick="openInGroup('${v.p.id}')"><b>${esc(v.p.titulo)}</b><br><span class="tip">${fmtF(v.p)}</span></div>`).join('')+`</div>`;
+    const m=L.marker([f0.lat,f0.lng],{icon:pinIcon(f0.color,g.length)}).addTo(layer).bindPopup(list,opt);
+    const grp={m,list,cards:{}}; g.forEach(v=>{grp.cards[v.p.id]=v.html; markers[v.p.id]=m; grpOf[v.p.id]=grp});
   });
 }
+const grpOf={};
+window.openInGroup=id=>{const g=grpOf[id]; if(!g)return; g.m.setPopupContent(g.cards[id].replace('<div class="card">','<div class="card"><a href="#" onclick="backGroup(\''+id+'\');return false" style="font-size:13px">‹ Volver a la lista</a>')); };
+window.backGroup=id=>{const g=grpOf[id]; if(g)g.m.setPopupContent(g.list)};
 $('search').oninput=render;
 const fmtF=p=>new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const itemH=(p,tag)=>`<div class="item" onclick="showPlan('${p.id}')" style="cursor:pointer;background:var(--card)"><b>${esc(p.titulo)}</b><br><span class="tip">${fmtF(p)}${tag?' · '+tag:''}</span></div>`;
@@ -247,7 +277,7 @@ function drawMy(){
 }
 const INTS=['coches','comida','playa','senderismo','deporte','música','fiesta','juegos','cultura','mascotas'];
 function drawPerfil(){
-  if(!meData)return; drawTheme();
+  if(!meData)return; drawTheme(); drawFoto();
   if(!window.perfilDirty){$('eNombre').value=meData.nombre||'';$('eApellido').value=meData.apellido||'';$('eBio').value=meData.bio||'';$('eLink').value=meData.enlace||''}
   $('eUser').textContent='Usuario: @'+(meData.usuario||'');
   const mi=meData.intereses||[];
@@ -255,6 +285,13 @@ function drawPerfil(){
   const sug=plans.filter(p=>p.org!==me&&!(p.apuntados||[]).includes(me)&&(p.tags||[]).some(t=>mi.includes(String(t).toLowerCase()))).sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
   $('sugList').innerHTML=!mi.length?'<p class="tip">Marca tus intereses y aquí te sugerimos planes.</p>':sug.length?sug.map(p=>itemH(p,'')).join(''):'<p class="tip">De momento no hay planes que coincidan.</p>';
 }
+
+const imgData=(file,max,q)=>new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.onerror=()=>res('');im.src=r.result};r.onerror=()=>res('');r.readAsDataURL(file)});
+let planFoto=null;
+$('pFoto').onchange=async e=>{const f=e.target.files[0]; planFoto=f?await imgData(f,640,.7):null};
+$('eFoto').onchange=async e=>{const f=e.target.files[0]; if(!f)return; const d=await imgData(f,160,.75); if(!d){alert('No se pudo leer la foto.');return}
+  try{await updateDoc(doc(db,'users',me),{foto:d}); meData.foto=d; drawFoto()}catch(err){alert('No se pudo guardar la foto.')}};
+function drawFoto(){const i=$('eFotoImg'); if(meData&&meData.foto){i.src=meData.foto;i.classList.remove('hidden')}else i.classList.add('hidden')}
 const cleanLink=v=>{v=(v||'').trim(); if(!v)return ''; if(!/^https?:\/\//i.test(v))v='https://'+v; try{const u=new URL(v); return u.protocol.startsWith('http')?u.href.slice(0,300):''}catch(e){return ''}};
 ['eNombre','eApellido','eBio','eLink'].forEach(i=>$(i).addEventListener('input',()=>{window.perfilDirty=true}));
 $('saveDatos').onclick=async()=>{const n=$('eNombre').value.trim(),a=$('eApellido').value.trim(); if(!n||!a){alert('Falta nombre o apellido.');return}
@@ -279,7 +316,7 @@ window.share=id=>{const p=planOf(id); if(!p)return;
   if(navigator.clipboard){navigator.clipboard.writeText(txt).then(()=>alert('Enlace copiado. Pégalo donde quieras.')).catch(()=>prompt('Copia este enlace:',txt))}
   else prompt('Copia este enlace:',txt)};
 let deepPlan=new URLSearchParams(location.search).get('plan');
-window.showPlan=id=>{const p=planOf(id),m=markers[id]; showTab('map'); if(!p||!m)return; map.setView([p.lat,p.lng],Math.max(map.getZoom(),14)); m.openPopup()};
+window.showPlan=id=>{const p=planOf(id),m=markers[id]; showTab('map'); if(!p||!m)return; map.setView([p.lat,p.lng],Math.max(map.getZoom(),14)); m.openPopup(); if(grpOf[id])openInGroup(id)};
 const planOf=id=>plans.find(x=>x.id===id);
 const myName=()=>meData.nombre+' '+(meData.apellido||'').charAt(0)+'.';
 
@@ -317,10 +354,10 @@ $('pTitulo').value=p.titulo||''; $('pDesc').value=p.desc||''; $('pFecha').value=
 $('pLugar').textContent='Sitio actual conservado. Toca el mapa para cambiarlo.'; $('formTitle').textContent='Editar plan'; $('form').classList.remove('hidden')};
 window.delPlan=async id=>{if(!confirm('¿Eliminar este plan? No se puede deshacer.'))return; await deleteDoc(doc(db,'plans',id)); map.closePopup()};
 /* ---------- Crear plan ---------- */
-$('newBtn').onclick=()=>{editingId=null;$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');$('pColor').value='#5b5bf0';if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Sitio sin elegir.';$('form').classList.remove('hidden')};
+$('newBtn').onclick=()=>{editingId=null;planFoto=null;$('pFoto').value='';$('formTitle').textContent='Nuevo plan';['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');$('pColor').value='#5b5bf0';if(pickMarker){map.removeLayer(pickMarker);pickMarker=null}pickMode=true;pickLatLng=null;$('pLugar').textContent='Sitio sin elegir.';$('form').classList.remove('hidden')};
 $('pickBtn').onclick=()=>{pickMode=true;$('form').classList.add('hidden');$('pickBanner').classList.remove('hidden')};
 $('cancelBtn').onclick=closeForm;
-const pinIcon=c=>L.divIcon({className:'',html:`<div style="width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:${/^#[0-9a-f]{6}$/i.test(c||'')?c:'#5b5bf0'};border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35)"><div style="width:8px;height:8px;border-radius:50%;background:var(--card);margin:8px"></div></div>`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-30]});
+const pinIcon=(c,n)=>L.divIcon({className:'',html:`<div style="width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:${/^#[0-9a-f]{6}$/i.test(c||'')?c:'#5b5bf0'};border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35)"><div style="width:8px;height:8px;border-radius:50%;background:var(--card);margin:8px"></div></div>${n>1?`<div style="position:absolute;top:-8px;right:-10px;min-width:20px;height:20px;border-radius:10px;background:#111;color:#fff;font:700 12px/20px Inter,sans-serif;text-align:center;border:2px solid #fff;padding:0 3px">${n}</div>`:''}`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-30]});
 $('pColor').onchange=()=>{if(pickMarker)pickMarker.setIcon(pinIcon($('pColor').value))};
 let reviewing=false;
 async function reviewPlans(){
@@ -341,8 +378,9 @@ $('saveBtn').onclick=async()=>{
   const base={titulo:t,desc:$('pDesc').value.trim(),fecha:f,plazas:n>0?n:0,
     precio:$('pPrecio').value.trim(),tags:$('pTags').value.split(',').map(s=>s.trim()).filter(Boolean),
     fin:$('pFin').value,color:$('pColor').value,modo:$('pModo').value,lat:pickLatLng.lat,lng:pickLatLng.lng};
+  if(planFoto)base.foto=planFoto;
   if(editingId)await updateDoc(doc(db,'plans',editingId),base); else await addDoc(collection(db,'plans'),{...base,org:me,orgName:myName(),apuntados:[],pendientes:[],nombres:{},bloqueados:meData.bloqueados||[],ts:Date.now()});
-  ['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');
+  ['pTitulo','pDesc','pFecha','pFin','pPlazas','pPrecio','pTags'].forEach(i=>$(i).value='');planFoto=null;$('pFoto').value='';
   closeForm();
 };
 $('gpsBtn').onclick=()=>{
@@ -393,7 +431,7 @@ window.manage=async id=>{const p0=planOf(id); if(!p0)return;
     return `<b>Solicitudes</b>${pe}<b>Apuntados</b>${ap}<b>Mensajes recibidos</b>${th}`}})};
 window.viewProfile=async u=>{try{const d=await getDoc(doc(db,'users',u)); const x=d.data()||{};
   const link=cleanLink(x.enlace);
-  $('profBody').innerHTML=`<h3 style="margin:0 0 4px">${esc(x.nombre||'Usuario')} ${esc((x.apellido||'').charAt(0))}.</h3><p>${esc(x.bio||'Sin descripción.')}</p>${(x.intereses||[]).length?`<p class="tip">Intereses: ${x.intereses.map(esc).join(', ')}</p>`:''}${link?`<p><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver su red social</a></p>`:''}`;
+  $('profBody').innerHTML=`${/^data:image\/jpeg;base64,/.test(x.foto||'')?`<img src="${x.foto}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;margin-bottom:8px">`:''}<h3 style="margin:0 0 4px">${esc(x.nombre||'Usuario')} ${esc((x.apellido||'').charAt(0))}.</h3><p>${esc(x.bio||'Sin descripción.')}</p>${(x.intereses||[]).length?`<p class="tip">Intereses: ${x.intereses.map(esc).join(', ')}</p>`:''}${link?`<p><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver su red social</a></p>`:''}`;
   $('profView').classList.remove('hidden')}catch(e){alert('No se pudo cargar el perfil.')}};
 $('profClose').onclick=()=>$('profView').classList.add('hidden');
 window.decide=async(id,u,ok)=>{const p=planOf(id); if(!p)return;
