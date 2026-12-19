@@ -80,7 +80,7 @@ details.more summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:
 
 <div id="app" class="hidden">
   <div id="topbar"><input id="search" placeholder="Buscar planes"><button id="gpsBtn" class="sec" aria-label="Mi ubicación"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button></div>
-  <div id="fbar" style="position:absolute;z-index:1000;top:66px;left:12px;display:flex;gap:6px"><button class="chip on" data-f="">Todos</button><button class="chip" data-f="hoy">Hoy</button><button class="chip" data-f="man">Mañana</button><button class="chip" data-f="fin">Fin de semana</button></div>
+  <div id="fbar" style="position:absolute;z-index:1000;top:66px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px"><button class="chip on" data-f="">Todos</button><button class="chip" data-f="hoy">Hoy</button><button class="chip" data-f="fin">Fin de semana</button><button class="chip" id="dateChip" type="button">📅 Fecha</button><input type="date" id="dateIn" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;right:0;top:34px"></div>
   <div id="map"></div>
   <button id="newBtn" aria-label="Crear plan"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 </div>
@@ -226,8 +226,11 @@ const CATS={comida:'🍽️',coches:'🚗',playa:'🏖️',senderismo:'🥾',dep
 const markers={};
 (()=>{const sel=document.getElementById('pCat'); if(sel)Object.keys(CATS).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=CATS[k]+' '+k;sel.appendChild(o)})})(); let dfilter='';
 function dayOk(p){if(!dfilter)return true; const d=new Date(p.fecha),n=new Date(),a=new Date(n.getFullYear(),n.getMonth(),n.getDate()),k=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-a)/864e5);
-  if(dfilter==='hoy')return k===0; if(dfilter==='man')return k===1; const w=d.getDay(); return k>=0&&k<=7&&(w===0||w===6||(w===5&&d.getHours()>=18))}
-document.querySelectorAll('#fbar .chip').forEach(b=>b.onclick=()=>{dfilter=b.dataset.f; document.querySelectorAll('#fbar .chip').forEach(x=>x.classList.toggle('on',x===b)); render()});
+  if(/^\d{4}-\d\d-\d\d$/.test(dfilter)){const y=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); return y===dfilter} if(dfilter==='hoy')return k===0; if(dfilter==='man')return k===1; const w=d.getDay(); return k>=0&&k<=7&&(w===0||w===6||(w===5&&d.getHours()>=18))}
+document.querySelectorAll('#fbar .chip[data-f]').forEach(b=>b.onclick=()=>{dfilter=b.dataset.f; document.querySelectorAll('#fbar .chip').forEach(x=>x.classList.toggle('on',x===b)); const dc=document.getElementById('dateChip'),di=document.getElementById('dateIn'); dc.textContent='📅 Fecha'; di.value=''; render()});
+{const dc=document.getElementById('dateChip'),di=document.getElementById('dateIn');
+ dc.onclick=()=>{try{di.showPicker()}catch(e){di.focus();di.click()}};
+ di.onchange=()=>{if(!di.value){return} dfilter=di.value; document.querySelectorAll('#fbar .chip').forEach(x=>x.classList.toggle('on',x===dc)); const [y,m,d]=di.value.split('-').map(Number); dc.textContent='📅 '+new Date(y,m-1,d).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}); render()}}
 function render(){
   if(!layer||!me)return;
   if(!$('pageMy').classList.contains('hidden'))drawMy(); if(!$('pagePerfil').classList.contains('hidden'))drawPerfil();
